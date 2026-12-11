@@ -122,8 +122,8 @@ public enum LLMError: Error, Equatable, Sendable {
     case localServerUnreachable(String)
     /// Ollama no tiene ese modelo descargado.
     case localModelMissing(String)
-    /// La petición necesita unos tantos tokens (con su salida) y el modelo local admite menos. Lo que no cabe es la
-    /// parte común (reglas y árbol), así que no cabría ningún documento.
+    /// La petición necesita unos tantos tokens (con su salida) y como mucho caben `limit`: el límite del modelo local o,
+    /// si es mayor, el tope de Tria. Lo que no cabe es la parte común (reglas y árbol), así que no cabría ningún documento.
     case contextTooSmall(needed: Int, limit: Int)
 
     /// Se pausa el lote sin mover nada (spec §10).
