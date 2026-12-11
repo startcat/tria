@@ -268,3 +268,16 @@ private let showWithLimit = #"{"capabilities":["completion"],"model_info":{"gene
     #expect(try OllamaProvider.contextSize(for: request(), modelLimit: 8192) == 8192)
     #expect(try OllamaProvider.contextSize(for: request(), modelLimit: 131072) == 16384)
 }
+
+@Test func theContextNeverShrinksWithinARun() async throws {
+    // Ollama recarga el modelo cada vez que cambia `num_ctx`: tras un documento grande, los pequeños usan el mismo.
+    let transport = StubTransport([.http(200, showPlain), .http(200, okResponse), .http(200, okResponse),
+                                   .http(200, okResponse)])
+    let ollama = provider(transport)
+    _ = try await ollama.complete(request())
+    #expect(await chatBody(transport)?["options"]?["num_ctx"] == 16384)
+    _ = try await ollama.complete(request(userText: String(repeating: "a", count: 50_000)))
+    #expect(await chatBody(transport)?["options"]?["num_ctx"] == 32768)
+    _ = try await ollama.complete(request())
+    #expect(await chatBody(transport)?["options"]?["num_ctx"] == 32768)
+}

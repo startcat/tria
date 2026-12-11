@@ -20,6 +20,7 @@ public struct OllamaProvider: LLMProvider {
     static let keepAlive = "5m"
 
     private let capabilitiesCache = CapabilitiesCache()
+    private let contextFloor = ContextFloor()
 
     public init(server: OllamaServer, model: String = ProviderID.ollama.defaultModel,
                 transport: any HTTPTransport = URLSessionTransport(), policy: RetryPolicy = .init(maxAttempts: 2)) {
@@ -34,7 +35,9 @@ public struct OllamaProvider: LLMProvider {
         // Lo que no cabría en ningún modelo se rechaza sin preguntar nada a Ollama.
         _ = try Self.contextSize(for: request)
         let capabilities = try await capabilities()
-        let contextSize = try Self.contextSize(for: request, modelLimit: capabilities.contextLength)
+        // Nunca menos que el mayor ya pedido en esta ejecución: Ollama recarga el modelo cada vez que cambia `num_ctx`.
+        let contextSize = await contextFloor.raise(
+            to: try Self.contextSize(for: request, modelLimit: capabilities.contextLength))
         var urlRequest = jsonRequest(path: "api/chat", timeout: Self.timeout)
         urlRequest.httpBody = try body(for: request, contextSize: contextSize, capabilities: capabilities).encodedData()
         let model = model
@@ -203,6 +206,16 @@ private actor CapabilitiesCache {
     private(set) var value: OllamaCapabilities?
 
     func store(_ capabilities: OllamaCapabilities) { value = capabilities }
+}
+
+/// El mayor contexto pedido hasta ahora. Todos salen de los tamaños que admite el modelo, así que el mayor también.
+private actor ContextFloor {
+    private var size = 0
+
+    func raise(to needed: Int) -> Int {
+        size = max(size, needed)
+        return size
+    }
 }
 
 /// Convierte «no hay nadie escuchando» en `LLMError.localServerUnreachable`, que `sendWithRetry` no reintenta.
