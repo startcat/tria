@@ -82,9 +82,10 @@ tria sort
 ```
 
 Tria talks to Ollama at `http://127.0.0.1:11434`, or at `OLLAMA_HOST` if you set it. It sizes the model's context for
-each request (up to 65,536 tokens) and never sends a prompt that would be cut. It reads one document at a time, and
-sends page images only to models that can see them; the rest use the text recognized on the Mac. Local models are
-usually less accurate than the cloud ones: measure yours with `tria eval`.
+each request (up to 65,536 tokens, or less if the model takes less) and never sends a prompt that would be cut. It reads
+one document at a time, and prepares page images only for models that can see them; the rest use the text recognized
+on the Mac. Readings made with Ollama are never reused by a cloud provider. Local models are usually less accurate than
+the cloud ones: measure yours with `tria eval`.
 
 ## Commands
 

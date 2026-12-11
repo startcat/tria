@@ -51,6 +51,7 @@ public struct Evaluator: Sendable {
 
         let tree = try workspace.folderTree(options: FolderTreeOptions(excludedFiles: Set(plan.sample.map(\.relativePath))))
         let classifier = Classifier(provider: provider, workspace: workspace, tree: tree)
+        let extractor = await provider.acceptsImages() ? self.extractor : self.extractor.withoutImages()
         let sample = plan.sample
 
         var results: [Int: (EvalCase, TokenUsage)] = [:]
@@ -61,7 +62,7 @@ public struct Evaluator: Sendable {
                 let file = sample[index]
                 group.addTask {
                     do {
-                        return (index, .success(try await evaluate(file, scratch: scratch, classifier: classifier)))
+                        return (index, .success(try await evaluate(file, scratch: scratch, classifier: classifier, extractor: extractor)))
                     } catch let error as LLMError {
                         return (index, .failure(error))
                     }
@@ -95,7 +96,8 @@ public struct Evaluator: Sendable {
                               regressed: folderDelta < -0.000_1)
     }
 
-    private func evaluate(_ file: ArchiveFile, scratch: URL, classifier: Classifier) async throws -> (EvalCase, TokenUsage) {
+    private func evaluate(_ file: ArchiveFile, scratch: URL, classifier: Classifier,
+                          extractor: DocumentExtractor) async throws -> (EvalCase, TokenUsage) {
         let expectedFolder = (file.relativePath as NSString).deletingLastPathComponent
         let expectedFilename = (file.relativePath as NSString).lastPathComponent
         let ext = file.url.pathExtension

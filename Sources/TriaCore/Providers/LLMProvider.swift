@@ -122,9 +122,9 @@ public enum LLMError: Error, Equatable, Sendable {
     case localServerUnreachable(String)
     /// Ollama no tiene ese modelo descargado.
     case localModelMissing(String)
-    /// La petición, con unos tantos tokens estimados, no cabe en el contexto máximo del modelo local. Lo que no cabe es
-    /// la parte común (reglas y árbol), así que no cabría ningún documento.
-    case contextTooSmall(Int)
+    /// La petición necesita unos tantos tokens (con su salida) y el modelo local admite menos. Lo que no cabe es la
+    /// parte común (reglas y árbol), así que no cabría ningún documento.
+    case contextTooSmall(needed: Int, limit: Int)
 
     /// Se pausa el lote sin mover nada (spec §10).
     public var isTransient: Bool {
@@ -148,4 +148,12 @@ public protocol LLMProvider: Sendable {
     var id: ProviderID { get }
     var model: String { get }
     func complete(_ request: LLMRequest) async throws -> LLMResponse
+    /// Si el modelo ve imágenes. Si no, el extractor no las prepara y el documento va solo con su texto (el del OCR en
+    /// un escaneado): un modelo que no las ve decidiría por el nombre del fichero.
+    func acceptsImages() async -> Bool
+}
+
+public extension LLMProvider {
+    /// Los modelos de la nube que usa Tria ven imágenes.
+    func acceptsImages() async -> Bool { true }
 }

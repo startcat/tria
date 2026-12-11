@@ -273,7 +273,7 @@ private actor InFlightProbe: LLMProvider {
 
 @Test func missingModelAndTooLongHaveTheirMessages() async throws {
     let cases: [(LLMError, String)] = [(.localModelMissing("qwen3:8b"), "`ollama pull qwen3:8b`"),
-                                       (.contextTooSmall(70000), "unos 70000 tokens")]
+                                       (.contextTooSmall(needed: 70000, limit: 40960), "unos 70000 tokens y el modelo admite 40960")]
     for (error, text) in cases {
         let cli = try CLIHarness(provider: ScriptedProvider { _ in throw error }, key: nil)
         try ollamaConfig(cli)

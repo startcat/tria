@@ -42,7 +42,7 @@ private func chatBody(_ transport: StubTransport) async -> JSONValue? {
     let body = try #require(await chatBody(transport))
     #expect(body["model"] == "qwen3:8b")
     #expect(body["stream"] == false)
-    #expect(body["keep_alive"] == "30m")
+    #expect(body["keep_alive"] == "5m")
     #expect(body["format"] == ["type": "object"])
     #expect(body["options"]?["num_ctx"] == 16384)
     #expect(body["options"]?["temperature"] == 0)
@@ -99,7 +99,7 @@ private func chatBody(_ transport: StubTransport) async -> JSONValue? {
     await #expect {
         _ = try await provider(transport).complete(request(userText: String(repeating: "a", count: 200_000)))
     } throws: { error in
-        if case LLMError.contextTooSmall(let tokens) = error { return tokens > 65536 }
+        if case LLMError.contextTooSmall(let needed, let limit) = error { return needed > 65536 && limit == 65536 }
         return false
     }
     #expect(await transport.requests.isEmpty)
@@ -124,7 +124,7 @@ private func chatBody(_ transport: StubTransport) async -> JSONValue? {
 @Test func localFailuresStopTheBatch() {
     #expect(LLMError.localServerUnreachable("http://127.0.0.1:11434").isFatal)
     #expect(LLMError.localModelMissing("qwen3:8b").isFatal)
-    #expect(LLMError.contextTooSmall(70_000).isFatal)
+    #expect(LLMError.contextTooSmall(needed: 70_000, limit: 65_536).isFatal)
 }
 
 // MARK: - Errores, imágenes y razonamiento
@@ -221,4 +221,50 @@ private func chatBody(_ transport: StubTransport) async -> JSONValue? {
     _ = try await ollama.complete(request())
     _ = try await ollama.complete(request())
     #expect(await transport.requests.filter { $0.url?.path == "/api/show" }.count == 1)
+}
+
+@Test func acceptsImagesOnlyWithVision() async {
+    #expect(await provider(StubTransport([.http(200, showPlain)])).acceptsImages() == false)
+    #expect(await provider(StubTransport([.http(200, #"{"capabilities":["vision"]}"#)])).acceptsImages())
+    #expect(await provider(StubTransport([.network(.cannotConnectToHost)])).acceptsImages() == false)
+}
+
+// MARK: - Nunca recortado: cifras, imágenes y el límite del modelo
+
+@Test func digitsAndPunctuationCountAsWholeTokens() throws {
+    // Los tokenizadores cuentan cada cifra como un token: un extracto de un extracto bancario no puede quedarse corto.
+    let digits = String(repeating: "0123456789", count: 3_000)
+    #expect(try OllamaProvider.contextSize(for: request(userText: digits)) == 65536)
+    let figures = String(repeating: "12,50;", count: 5_000)
+    #expect(try OllamaProvider.contextSize(for: request(userText: figures)) == 65536)
+}
+
+@Test func anImageCountsGenerously() throws {
+    let text = String(repeating: "a", count: 30_000)
+    #expect(try OllamaProvider.contextSize(for: request(userText: text)) == 16384)
+    #expect(try OllamaProvider.contextSize(for: request(userText: text, images: [LLMImage(jpeg: Data([0xFF, 0xD8]))])) == 32768)
+}
+
+private let showWithLimit = #"{"capabilities":["completion"],"model_info":{"general.architecture":"qwen3","qwen3.context_length":40960}}"#
+
+@Test func respectsTheModelsOwnContextLimit() async throws {
+    let transport = StubTransport([.http(200, showWithLimit), .http(200, okResponse)])
+    _ = try await provider(transport).complete(request(userText: String(repeating: "a", count: 100_000)))
+    #expect(await chatBody(transport)?["options"]?["num_ctx"] == 40960)
+}
+
+@Test func refusesWhatExceedsTheModelsLimit() async {
+    let transport = StubTransport([.http(200, showWithLimit), .http(200, okResponse)])
+    await #expect {
+        _ = try await provider(transport).complete(request(userText: String(repeating: "a", count: 120_000)))
+    } throws: { error in
+        if case LLMError.contextTooSmall(let needed, let limit) = error { return needed > 40960 && limit == 40960 }
+        return false
+    }
+    #expect(await transport.requests.filter { $0.url?.path == "/api/chat" }.isEmpty)
+}
+
+@Test func aSmallModelLimitIsUsedAsIs() throws {
+    #expect(try OllamaProvider.contextSize(for: request(), modelLimit: 8192) == 8192)
+    #expect(try OllamaProvider.contextSize(for: request(), modelLimit: 131072) == 16384)
 }

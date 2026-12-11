@@ -118,6 +118,8 @@ public struct SortPipeline: Sendable {
         // Una sola mirada a la carpeta de la caché para todo el lote. Lo que se guarde mientras va a su clave exacta,
         // que se lee del disco.
         let cacheIndex = useCache && !files.isEmpty ? ProposalCache(workspace: workspace).index() : nil
+        let seesImages = files.isEmpty ? true : await provider.acceptsImages()
+        let extractor = seesImages ? self.extractor : self.extractor.withoutImages()
         let stop = StopSignal()
         progress?(.started(total: files.count))
 
@@ -130,7 +132,8 @@ public struct SortPipeline: Sendable {
                     let (item, usage) = try await process(url, sha: duplicates.hashes[url] ?? "",
                                                           original: duplicates.originals[url],
                                                           unreadable: duplicates.unreadable[url],
-                                                          classifier: classifier, cacheIndex: cacheIndex, stop: stop)
+                                                          classifier: classifier, extractor: extractor,
+                                                          cacheIndex: cacheIndex, stop: stop)
                     return (index, item, usage)
                 }
             }
@@ -267,7 +270,8 @@ public struct SortPipeline: Sendable {
     // MARK: - Privado
 
     private func process(_ url: URL, sha: String, original: String?, unreadable: String?, classifier: Classifier,
-                         cacheIndex: ProposalCache.Index?, stop: StopSignal) async throws -> (SortItem, TokenUsage) {
+                         extractor: DocumentExtractor, cacheIndex: ProposalCache.Index?,
+                         stop: StopSignal) async throws -> (SortItem, TokenUsage) {
         let relative = workspace.relativePath(of: url) ?? url.lastPathComponent
         let validator = Validator(workspace: workspace)
         func item(_ kind: SortItem.Kind, _ method: ExtractionMethod? = nil, readUsage: TokenUsage? = nil,
@@ -301,8 +305,11 @@ public struct SortPipeline: Sendable {
 
         if let error = await stop.error { return (item(.pending(nil, Self.pendingReason(for: error))), .zero) }
 
+        // Una lectura de Ollama se guarda sin `rulesHash`: así solo vale por su clave exacta y ni la nube ni una app que
+        // aún no conoce Ollama la toman por suya (`ProposalCache.reusable`). Ollama sí aprovecha las de la nube.
+        let sharedRulesHash: String? = provider.id == .ollama ? nil : rulesHash
         func remember(_ outcome: ClassificationOutcome, _ method: ExtractionMethod?, _ usage: TokenUsage) {
-            try? cache.save(CacheEntry(key: key, sha256: sha, rulesHash: rulesHash, fileName: url.lastPathComponent,
+            try? cache.save(CacheEntry(key: key, sha256: sha, rulesHash: sharedRulesHash, fileName: url.lastPathComponent,
                                        outcome: outcome, method: method, usage: usage, provider: provider.id.rawValue,
                                        model: provider.model, createdAt: Date()))
         }

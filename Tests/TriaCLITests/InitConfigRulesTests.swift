@@ -78,6 +78,17 @@ import TriaTestSupport
     #expect(cli.terminal.transcript.contains("no es este Mac"))
 }
 
+@Test func changingProviderWithoutModelUsesItsDefault() async throws {
+    let cli = try CLIHarness()
+    #expect(try await cli.run(["config", "--provider", "ollama", "--model", "qwen3:8b"]) == 0)
+    #expect(try await cli.run(["config", "--provider", "anthropic"]) == 0)
+    #expect(try UserConfig.load(from: cli.env.configURL) == UserConfig(provider: .anthropic, model: nil))
+    // Con el mismo proveedor, el modelo elegido se queda.
+    #expect(try await cli.run(["config", "--provider", "anthropic", "--model", "claude-opus-5-5"]) == 0)
+    #expect(try await cli.run(["config", "--provider", "anthropic"]) == 0)
+    #expect(try UserConfig.load(from: cli.env.configURL).model == "claude-opus-5-5")
+}
+
 @Test func setKeyWithOllamaTouchesNothing() async throws {
     let cli = try CLIHarness(answers: ["sk-should-not-be-saved"], key: nil)
     #expect(try await cli.run(["config", "--provider", "ollama"]) == 0)

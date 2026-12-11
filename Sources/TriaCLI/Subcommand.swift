@@ -61,7 +61,7 @@ private func message(for error: Error, _ env: CLIEnvironment) -> String {
         case .quotaExceeded(let message): return env.t(.quota, message)
         case .localServerUnreachable(let address): return env.t(.ollamaDown, address)
         case .localModelMissing(let model): return env.t(.ollamaModelMissing, model)
-        case .contextTooSmall(let tokens): return env.t(.ollamaTooLong, String(tokens))
+        case .contextTooSmall(let needed, let limit): return env.t(.ollamaTooLong, String(needed), String(limit))
         default: return env.t(.providerError, String(describing: error))
         }
     }

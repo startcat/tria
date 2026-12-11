@@ -16,6 +16,8 @@ struct ConfigCommand: TriaSubcommand {
     func execute(_ env: CLIEnvironment) async throws {
         var config = try UserConfig.load(from: env.configURL)
         if provider != nil || model != nil {
+            // Otro proveedor sin `--model`: su modelo por defecto. El anterior sería de otro proveedor y fallaría.
+            if let provider, provider != config.provider, model == nil { config.model = nil }
             if let provider { config.provider = provider }
             if let model { config.model = model.isEmpty ? nil : model }
             try config.save(to: env.configURL)

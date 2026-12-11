@@ -12,12 +12,12 @@ public struct OllamaProvider: LLMProvider {
     /// Los contextos que se piden, de menor a mayor. Casi todas las peticiones caben en el primero, así que el valor no
     /// cambia dentro de un lote: si cambiara, Ollama recargaría el modelo.
     static let contextSizes = [16_384, 32_768, 65_536]
-    /// Lo que cuenta una imagen al estimar, por lo alto.
-    static let tokensPerImage = 1_500
+    /// Lo que cuenta una imagen al estimar, por lo alto (los modelos con visión van de ~1.700 a ~3.000).
+    static let tokensPerImage = 3_000
     /// Plazo por petición: la primera carga del modelo y los Macs lentos tardan minutos, no segundos.
     static let timeout: TimeInterval = 600
-    /// Que el modelo siga cargado entre documentos de un lote.
-    static let keepAlive = "30m"
+    /// Que el modelo siga cargado entre documentos de un lote, sin ocupar la memoria del Mac mucho más (lo de Ollama).
+    static let keepAlive = "5m"
 
     private let capabilitiesCache = CapabilitiesCache()
 
@@ -31,8 +31,10 @@ public struct OllamaProvider: LLMProvider {
     }
 
     public func complete(_ request: LLMRequest) async throws -> LLMResponse {
-        let contextSize = try Self.contextSize(for: request)
+        // Lo que no cabría en ningún modelo se rechaza sin preguntar nada a Ollama.
+        _ = try Self.contextSize(for: request)
         let capabilities = try await capabilities()
+        let contextSize = try Self.contextSize(for: request, modelLimit: capabilities.contextLength)
         var urlRequest = jsonRequest(path: "api/chat", timeout: Self.timeout)
         urlRequest.httpBody = try body(for: request, contextSize: contextSize, capabilities: capabilities).encodedData()
         let model = model
@@ -40,6 +42,11 @@ public struct OllamaProvider: LLMProvider {
             Self.classify(status: status, data: data, model: model)
         }
         return try Self.parse(data)
+    }
+
+    /// Solo los modelos con visión reciben imágenes. Si no se puede saber, sin imágenes: queda el texto del OCR.
+    public func acceptsImages() async -> Bool {
+        (try? await capabilities())?.vision ?? false
     }
 
     /// Lo que sabe hacer el modelo, preguntado una vez por proveedor (`/api/show`). Si Ollama no responde o falta el
@@ -55,7 +62,9 @@ public struct OllamaProvider: LLMProvider {
             case .success:
                 let names = (try? JSONDecoder().decode(JSONValue.self, from: data))?["capabilities"]?.arrayValue?
                     .compactMap(\.stringValue) ?? []
-                found = OllamaCapabilities(vision: names.contains("vision"), thinking: names.contains("thinking"))
+                let json = try? JSONDecoder().decode(JSONValue.self, from: data)
+                found = OllamaCapabilities(vision: names.contains("vision"), thinking: names.contains("thinking"),
+                                           contextLength: Self.contextLength(json?["model_info"]))
             case .fail(.localModelMissing(let name)):
                 throw LLMError.localModelMissing(name)
             default:
@@ -70,6 +79,12 @@ public struct OllamaProvider: LLMProvider {
         return found
     }
 
+    /// El contexto máximo del modelo: la clave `<arquitectura>.context_length` de `model_info`.
+    static func contextLength(_ info: JSONValue?) -> Int? {
+        guard case .object(let fields)? = info else { return nil }
+        return fields.first { $0.key.hasSuffix(".context_length") }?.value.intValue
+    }
+
     private func jsonRequest(path: String, timeout: TimeInterval) -> URLRequest {
         var urlRequest = URLRequest(url: server.baseURL.appendingPathComponent(path))
         urlRequest.httpMethod = "POST"
@@ -78,16 +93,37 @@ public struct OllamaProvider: LLMProvider {
         return urlRequest
     }
 
-    /// El menor contexto en que cabe la petición con su salida. Se estima por lo alto (unos 3 bytes por token) para no
-    /// clasificar nunca con el prompt recortado: si no cabe ni en el mayor, no se envía.
-    public static func contextSize(for request: LLMRequest) throws -> Int {
-        let bytes = request.system.utf8.count + request.cachedContext.utf8.count + request.userText.utf8.count
-            + ((try? request.schema.encodedData())?.count ?? 0)
-        let estimated = (bytes + 2) / 3 + tokensPerImage * request.images.count
-        guard let size = contextSizes.first(where: { $0 >= estimated + request.maxOutputTokens }) else {
-            throw LLMError.contextTooSmall(estimated)
+    /// El menor contexto en que cabe la petición con su salida, sin pasar del límite del propio modelo (Ollama lo
+    /// rebajaría sin avisar). Se estima por lo alto para no clasificar nunca con el prompt recortado: si no cabe, no se
+    /// envía.
+    public static func contextSize(for request: LLMRequest, modelLimit: Int? = nil) throws -> Int {
+        let schema = (try? request.schema.encodedData()).map { String(decoding: $0, as: UTF8.self) } ?? ""
+        let estimated = [request.system, request.cachedContext, request.userText, schema].map(estimatedTokens).reduce(0, +)
+            + tokensPerImage * request.images.count
+        let needed = estimated + request.maxOutputTokens
+        var sizes = contextSizes
+        if let modelLimit, modelLimit > 0, modelLimit < contextSizes.last! {
+            sizes = contextSizes.filter { $0 < modelLimit } + [modelLimit]
+        }
+        guard let size = sizes.first(where: { $0 >= needed }) else {
+            throw LLMError.contextTooSmall(needed: needed, limit: sizes.last!)
         }
         return size
+    }
+
+    /// Cada cifra y cada signo ASCII cuentan como un token (los tokenizadores los separan: un extracto bancario es casi
+    /// todo cifras); el resto, un token cada 3 bytes.
+    static func estimatedTokens(_ text: String) -> Int {
+        var whole = 0, rest = 0
+        for byte in text.utf8 {
+            if (0x30...0x39).contains(byte) || (0x21...0x2F).contains(byte) || (0x3A...0x40).contains(byte)
+                || (0x5B...0x60).contains(byte) || (0x7B...0x7E).contains(byte) {
+                whole += 1
+            } else {
+                rest += 1
+            }
+        }
+        return whole + (rest + 2) / 3
     }
 
     /// Las imágenes solo van a modelos que las ven; sin ellas queda el texto del OCR. El razonamiento se apaga en los
@@ -152,10 +188,13 @@ public struct OllamaProvider: LLMProvider {
 public struct OllamaCapabilities: Sendable, Equatable {
     public var vision: Bool
     public var thinking: Bool
+    /// El contexto máximo que admite el modelo, si Ollama lo dice.
+    public var contextLength: Int?
 
-    public init(vision: Bool, thinking: Bool) {
+    public init(vision: Bool, thinking: Bool, contextLength: Int? = nil) {
         self.vision = vision
         self.thinking = thinking
+        self.contextLength = contextLength
     }
 }
 

@@ -361,12 +361,12 @@ public enum L10n {
         case .costUnknown: return ("desconegut", "desconocido", "unknown")
         case .costLocal: return ("0 USD, sense sortir d'aquest Mac", "0 USD, sin salir de este Mac",
                                  "0 USD, without leaving this Mac")
-        case .ollamaTooLong: return ("La petició no cap al context del model local (uns {0} tokens; el màxim és 65.536). "
-                                     + "Escurça TRIA.md o l'arbre de carpetes.",
-                                     "La petición no cabe en el contexto del modelo local (unos {0} tokens; el máximo es "
-                                     + "65.536). Acorta TRIA.md o el árbol de carpetas.",
-                                     "The request doesn't fit the local model's context (about {0} tokens; the maximum "
-                                     + "is 65,536). Shorten TRIA.md or the folder tree.")
+        case .ollamaTooLong: return ("La petició no cap al context del model local: necessita uns {0} tokens i el model "
+                                     + "n'admet {1}. Escurça TRIA.md o l'arbre de carpetes.",
+                                     "La petición no cabe en el contexto del modelo local: necesita unos {0} tokens y el "
+                                     + "modelo admite {1}. Acorta TRIA.md o el árbol de carpetas.",
+                                     "The request doesn't fit the local model's context: it needs about {0} tokens and "
+                                     + "the model takes {1}. Shorten TRIA.md or the folder tree.")
         case .chooseAction: return ("Què fem? [t] aplicar-ho tot · [a] només confiança alta · [r] revisar un a un · [n] res: ",
                                     "¿Qué hacemos? [t] aplicar todo · [a] solo confianza alta · [r] revisar uno a uno · [n] nada: ",
                                     "What now? [t] apply all · [a] high confidence only · [r] review one by one · [n] nothing: ")
