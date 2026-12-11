@@ -7,13 +7,17 @@ public actor ScriptedProvider: LLMProvider {
     public nonisolated let model: String
     private let handler: @Sendable (LLMRequest) throws -> String
     public private(set) var requests: [LLMRequest] = []
+    private let seesImages: Bool
 
-    public init(id: ProviderID = .anthropic, model: String = "claude-haiku-5-5",
+    public init(id: ProviderID = .anthropic, model: String = "claude-haiku-5-5", acceptsImages: Bool = true,
                 handler: @escaping @Sendable (LLMRequest) throws -> String) {
         self.id = id
         self.model = model
+        self.seesImages = acceptsImages
         self.handler = handler
     }
+
+    public func acceptsImages() async -> Bool { seesImages }
 
     public func complete(_ request: LLMRequest) async throws -> LLMResponse {
         requests.append(request)

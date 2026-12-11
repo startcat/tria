@@ -41,9 +41,9 @@ extension L10n {
         case .configAbstract: return ("Mostra o canvia el proveïdor, el model i la API key (al Clauer).",
                           "Muestra o cambia el proveedor, el modelo y la API key (en el Llavero).",
                           "Shows or changes the provider, the model and the API key (in the Keychain).")
-        case .configProvider: return ("Proveïdor: anthropic o openai.",
-                          "Proveedor: anthropic u openai.",
-                          "Provider: anthropic or openai.")
+        case .configProvider: return ("Proveïdor: anthropic, openai o ollama.",
+                          "Proveedor: anthropic, openai u ollama.",
+                          "Provider: anthropic, openai or ollama.")
         case .configModel: return ("Model; buit per tornar al predeterminat.",
                           "Modelo; vacío para volver al de por defecto.",
                           "Model; empty to go back to the default.")

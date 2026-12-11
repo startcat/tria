@@ -39,10 +39,10 @@ struct EvalCommand: TriaSubcommand {
             workspace = try Workspace.open(at: env.resolve(archive))
         }
 
-        let options = EvalOptions(sampleSize: sample, seed: seed)
+        let options = EvalOptions(sampleSize: sample, seed: seed, concurrency: config.provider.concurrency)
         let evaluator = Evaluator(provider: provider)
         let plan = try evaluator.plan(workspace: workspace, options: options)
-        let estimate = L10n.money(plan.estimatedCost(model: config.resolvedModel), env.lang)
+        let estimate = env.money(plan.estimatedCost(model: config.resolvedModel), provider: config.provider)
         guard try env.confirm(.evalEstimate, String(plan.sample.count), config.resolvedModel, estimate, assumeYes: yes) else {
             env.say(.cancelled)
             return
@@ -76,7 +76,7 @@ struct EvalCommand: TriaSubcommand {
                 env.say(.evalByConfidence, Presenter.confidence(confidence, env), String(stats.count),
                         L10n.percent(stats.accuracy, env.lang))
             }
-            env.terminal.write(Presenter.cost(report.usage, model: report.model, env, style: env.style))
+            env.terminal.write(Presenter.cost(report.usage, model: report.model, provider: config.provider, env, style: env.style))
         }
 
         if let interruption = report.interruption, !json {

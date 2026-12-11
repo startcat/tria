@@ -3,7 +3,9 @@ import Foundation
 public struct CacheEntry: Codable, Sendable, Equatable {
     public var key: String
     public var sha256: String
-    /// Las reglas con las que se leyó (`Workspace.contextHash`). `nil` en las entradas de antes de guardarlo.
+    /// Las reglas con las que se leyó (`Workspace.contextHash`). `nil` en las entradas de antes de guardarlo y en las
+    /// lecturas de Ollama, que así solo valen por su clave exacta: ni la nube ni otro modelo las reutilizan. No son restos
+    /// que limpiar.
     public var rulesHash: String?
     public var fileName: String
     public var outcome: ClassificationOutcome
@@ -13,8 +15,8 @@ public struct CacheEntry: Codable, Sendable, Equatable {
     public var model: String
     public var createdAt: Date
 
-    /// `rulesHash` es obligatorio: una entrada nueva sin él nunca valdría para otro modelo. `nil` solo para simular las
-    /// de antes.
+    /// `rulesHash` es obligatorio: una entrada nueva sin él nunca valdría para otro modelo. `nil` para simular las de
+    /// antes o para una lectura que no se debe compartir (las de Ollama, en `SortPipeline`).
     public init(key: String, sha256: String, rulesHash: String?, fileName: String, outcome: ClassificationOutcome,
                 method: ExtractionMethod?, usage: TokenUsage, provider: String, model: String, createdAt: Date) {
         self.key = key

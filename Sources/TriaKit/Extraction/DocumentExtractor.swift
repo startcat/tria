@@ -6,6 +6,13 @@ public struct DocumentExtractor: Sendable {
     public let limits: ExtractionLimits
     public let recognizer: any TextRecognizer
 
+    /// El mismo extractor, sin imágenes de página: para modelos que no las ven.
+    public func withoutImages() -> DocumentExtractor {
+        var limits = limits
+        limits.includeImages = false
+        return DocumentExtractor(limits: limits, recognizer: recognizer)
+    }
+
     public init(limits: ExtractionLimits = .init(), recognizer: any TextRecognizer = VisionTextRecognizer()) {
         self.limits = limits
         self.recognizer = recognizer

@@ -223,3 +223,12 @@ struct CardWidthTests {
         #expect(Presenter.card(long, index: 1, total: 1, plain, style: .plain).count == 3)
     }
 }
+
+@Test func moneyWithOllamaIsZeroOnThisMac() throws {
+    let local = try CLIHarness().env
+    #expect(local.money(nil, provider: .ollama) == "0 USD, sin salir de este Mac")
+    #expect(local.money(0.0123, provider: .anthropic) == "0,0123 USD")
+    #expect(local.money(nil, provider: .openai) == "desconocido")
+    let remote = try CLIHarness(environment: ["OLLAMA_HOST": "192.168.1.10"]).env
+    #expect(remote.money(nil, provider: .ollama) == "0,0000 USD")
+}

@@ -989,3 +989,59 @@ private actor ConcurrencyProvider: LLMProvider {
     #expect(await provider.peakDuringFirst == 1)
     #expect(await provider.peak > 1)
 }
+
+/// Un escaneado con poco texto: el extractor adjunta la imagen de la página si el modelo puede verla.
+private func inboxScan(_ dir: TempDir) throws {
+    let url = dir.url.appendingPathComponent("99-Pendiente/escaneo.pdf")
+    try FixtureFactory.imageOnlyPDF(at: url, lines: ["Factura de prueba 12"])
+    try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-60)], ofItemAtPath: url.path)
+}
+
+@Test func modelsThatCannotSeeGetNoPageImages() async throws {
+    for sees in [true, false] {
+        let dir = try TempDir()
+        let ws = try WorkspaceFixture.make(in: dir)
+        try inboxScan(dir)
+        let provider = ScriptedProvider(acceptsImages: sees) { _ in modelo }
+        _ = try await SortPipeline(workspace: ws, provider: provider, useCache: false).plan()
+        let sent = try #require(await provider.requests.first, "sees: \(sees)")
+        #expect(sent.images.isEmpty == !sees, "sees: \(sees)")
+        #expect(sent.userText.contains("Page images attached") == sees, "sees: \(sees)")
+    }
+}
+
+@Test func localReadingsAreReusedOnlyByThemselves() async throws {
+    let dir = try TempDir()
+    let ws = try WorkspaceFixture.make(in: dir)
+    try inboxPDF(dir, "a.pdf", "Modelo 303 primer trimestre 2023")
+    _ = try await SortPipeline(workspace: ws, provider: scripted(["a.pdf": modelo], id: .ollama, model: "qwen3:8b")).plan()
+
+    // Una lectura experimental en local no pasa por buena para la nube (ni para la app 1.1, que no conoce Ollama).
+    let cloud = scripted(["a.pdf": modelo])
+    _ = try await SortPipeline(workspace: ws, provider: cloud).plan()
+    #expect(await cloud.requests.count == 1)
+
+    // El mismo modelo local sí reutiliza lo suyo, y otro modelo local aprovecha la de la nube.
+    let same = scripted(["a.pdf": modelo], id: .ollama, model: "qwen3:8b")
+    _ = try await SortPipeline(workspace: ws, provider: same).plan()
+    #expect(await same.requests.isEmpty)
+    let other = scripted(["a.pdf": modelo], id: .ollama, model: "llama3:latest")
+    _ = try await SortPipeline(workspace: ws, provider: other).plan()
+    #expect(await other.requests.isEmpty)
+}
+
+@Test func aStoppedOllamaLeavesNoUnreadableReadingBehind() async throws {
+    // Con Ollama parado, una foto sin texto no se guarda como «sin texto»: cuando arranca, se lee de verdad.
+    let dir = try TempDir()
+    let ws = try WorkspaceFixture.make(in: dir)
+    let url = dir.url.appendingPathComponent("99-Pendiente/foto.pdf")
+    try FixtureFactory.imageOnlyPDF(at: url, lines: [])
+    try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-60)], ofItemAtPath: url.path)
+    let stopped = OllamaProvider(server: OllamaServer(environment: [:]), model: "gemma4:12b",
+                                 transport: StubTransport([]), policy: .immediate)
+    _ = try? await SortPipeline(workspace: ws, provider: stopped).plan()
+
+    let running = ScriptedProvider(id: .ollama, model: "gemma4:12b") { _ in modelo }
+    _ = try await SortPipeline(workspace: ws, provider: running).plan()
+    #expect(await running.requests.count == 1)
+}

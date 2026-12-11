@@ -70,6 +70,25 @@ tria undo --last                             # if something isn't right
 The templates are for Spain: `autonomo` (freelancer), `sl` (company) and `hogar` (home), in Spanish (`--lang es`) or
 Catalan (`--lang ca`). With `--learn`, Tria learns the rules from how your folder is already organized.
 
+### Local models with Ollama (experimental)
+
+Tria can read your documents with a model running on your own Mac through [Ollama](https://ollama.com), with no API
+key and nothing leaving the Mac:
+
+```bash
+ollama pull gemma4:12b                       # once, about 8 GB; other models with a 16K+ context work too
+tria config --provider ollama                # gemma4:12b by default; or --model <name>
+tria sort
+```
+
+Tria talks to Ollama at `http://127.0.0.1:11434`, or at `OLLAMA_HOST` if you set it. It sizes the model's context to
+what the documents need (up to 65,536 tokens, or less if the model takes less), only raising it during a run so the
+model isn't reloaded, and never sends a prompt that would be cut. It reads
+one document at a time, and prepares page images only for models that can see them; the rest use the text recognized
+on the Mac. Readings made with Ollama are never reused by a cloud provider. Local models are less accurate than the
+cloud ones: on a sample of 100 real business documents, `gemma4:12b` chose the right folder for 55% of them and Claude
+Sonnet 5.5 for 61%, and its file names were less exact. Measure yours with `tria eval`.
+
 ## Commands
 
 | Command | What it does |
@@ -119,6 +138,7 @@ what you receive. `tria rules check` validates both.
 - `tria sort --dry-run --show-prompt` prints exactly what is sent, before sending it, and moves nothing.
 - No telemetry. Keys live only in the Keychain or in `ANTHROPIC_API_KEY` / `OPENAI_API_KEY`. OpenAI is called with
   `store: false`.
+- With Ollama, nothing leaves your Mac, unless `OLLAMA_HOST` points to another machine (`tria config` warns you).
 - The CLI never uses Tria AI, the Mac app's optional paid AI. Its client contract is in `Sources/TriaCore/TriaAPI/`,
   so you can see what the app sends when you choose it; the [privacy policy](https://tria.lyn.cat/en/privacy)
   explains what is stored and for how long.

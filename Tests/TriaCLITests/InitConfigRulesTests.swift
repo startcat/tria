@@ -49,6 +49,55 @@ import TriaTestSupport
     #expect(cli.terminal.transcript.contains("Proveedor: openai · modelo: gpt-5.4-nano · key: sk-ope…6789"))
 }
 
+@Test func configOllamaShowsServerAndSavesWithoutKey() async throws {
+    let cli = try CLIHarness(key: nil)
+    #expect(try await cli.run(["config", "--provider", "ollama", "--model", "qwen3:8b"]) == 0)
+    #expect(try UserConfig.load(from: cli.env.configURL) == UserConfig(provider: .ollama, model: "qwen3:8b"))
+    #expect(cli.terminal.transcript.contains(
+        "Proveedor: ollama (experimental) · modelo: qwen3:8b · servidor: http://127.0.0.1:11434"))
+    #expect(!cli.terminal.transcript.contains("key:"))
+}
+
+@Test func configOllamaWarnsButSavesWhenDown() async throws {
+    let cli = try CLIHarness(ollama: .serverDown)
+    #expect(try await cli.run(["config", "--provider", "ollama"]) == 0)
+    #expect(try UserConfig.load(from: cli.env.configURL).provider == .ollama)
+    #expect(cli.terminal.transcript.contains("Ollama no está en marcha en http://127.0.0.1:11434"))
+}
+
+@Test func configOllamaWarnsWhenTheModelIsMissing() async throws {
+    let cli = try CLIHarness(ollama: .modelMissing)
+    #expect(try await cli.run(["config", "--provider", "ollama", "--model", "qwen3:8b"]) == 0)
+    #expect(cli.terminal.transcript.contains("Descárgalo con `ollama pull qwen3:8b`"))
+}
+
+@Test func configOllamaWarnsAboutRemoteServer() async throws {
+    let cli = try CLIHarness(environment: ["OLLAMA_HOST": "192.168.1.10"])
+    #expect(try await cli.run(["config", "--provider", "ollama"]) == 0)
+    #expect(cli.terminal.transcript.contains("servidor: http://192.168.1.10:11434"))
+    #expect(cli.terminal.transcript.contains("no es este Mac"))
+}
+
+@Test func changingProviderWithoutModelUsesItsDefault() async throws {
+    let cli = try CLIHarness()
+    #expect(try await cli.run(["config", "--provider", "ollama", "--model", "qwen3:8b"]) == 0)
+    #expect(try await cli.run(["config", "--provider", "anthropic"]) == 0)
+    #expect(try UserConfig.load(from: cli.env.configURL) == UserConfig(provider: .anthropic, model: nil))
+    // Con el mismo proveedor, el modelo elegido se queda.
+    #expect(try await cli.run(["config", "--provider", "anthropic", "--model", "claude-opus-5-5"]) == 0)
+    #expect(try await cli.run(["config", "--provider", "anthropic"]) == 0)
+    #expect(try UserConfig.load(from: cli.env.configURL).model == "claude-opus-5-5")
+}
+
+@Test func setKeyWithOllamaTouchesNothing() async throws {
+    let cli = try CLIHarness(answers: ["sk-should-not-be-saved"], key: nil)
+    #expect(try await cli.run(["config", "--provider", "ollama"]) == 0)
+    #expect(try await cli.run(["config", "--set-key"]) != 0)
+    #expect(try await cli.run(["config", "--delete-key"]) != 0)
+    #expect(cli.terminal.transcript.contains("Ollama no usa API key"))
+    for provider in ProviderID.allCases { #expect(try cli.secrets.apiKey(for: provider) == nil) }
+}
+
 @Test func rulesCheckWarnsAboutUnmatchedProtectedPatterns() async throws {
     let cli = try CLIHarness()
     let rules = WorkspaceFixture.defaultRules.replacingOccurrences(of: "  - \"7-Facturas/20*/\"",

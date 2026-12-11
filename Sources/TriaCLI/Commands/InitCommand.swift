@@ -92,7 +92,7 @@ struct InitCommand: TriaSubcommand {
         let (provider, config) = try env.provider()
         let learner = RulesLearner(provider: provider)
         let plan = try learner.plan(root: rootURL)
-        let cost = L10n.money(plan.estimatedCost(model: config.resolvedModel), env.lang)
+        let cost = env.money(plan.estimatedCost(model: config.resolvedModel), provider: config.provider)
         guard try env.confirm(.learnEstimate, String(plan.samples.count), cost, assumeYes: yes) else {
             env.say(.cancelled)
             return

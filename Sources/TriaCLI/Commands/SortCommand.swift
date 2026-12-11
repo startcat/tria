@@ -19,7 +19,7 @@ struct SortCommand: TriaSubcommand {
         let workspace = try env.workspace(root: root)
         let interactive = !auto && !dryRun && !json
         if interactive && !env.terminal.isInteractive { throw CLIError(env.t(.nonInteractive)) }
-        let (provider, _) = try env.provider()
+        let (provider, config) = try env.provider()
         let lock = try WorkspaceLock.acquire(workspace)
         defer { lock.release() }
 
@@ -28,8 +28,8 @@ struct SortCommand: TriaSubcommand {
                                                 model: provider.model, style: env.style))
         }
         let tally = RequestTally()
-        let pipeline = SortPipeline(workspace: workspace, provider: provider, useCache: !noCache,
-                                    onRequest: onRequest(tally: tally, env: env))
+        let pipeline = SortPipeline(workspace: workspace, provider: provider, concurrency: config.provider.concurrency,
+                                    useCache: !noCache, onRequest: onRequest(tally: tally, env: env))
         let plan = try await read(pipeline, inbox: workspace.rules.header.inbox, tally: tally, env: env)
 
         if !json {
@@ -54,7 +54,7 @@ struct SortCommand: TriaSubcommand {
                 }
             }
             env.terminal.write(Presenter.summary(plan, env, style: env.style))
-            env.terminal.write(Presenter.cost(plan.usage, model: plan.model, env, style: env.style))
+            env.terminal.write(Presenter.cost(plan.usage, model: plan.model, provider: config.provider, env, style: env.style))
             if let interruption = plan.interruption { env.say(.warning, .interrupted, describe(interruption, env)) }
         }
 

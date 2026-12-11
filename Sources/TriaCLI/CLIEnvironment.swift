@@ -14,10 +14,13 @@ public struct CLIEnvironment: Sendable {
     public var lang: Lang
     /// La pantalla de la revisión a pantalla completa (spec CLI §5); las pruebas ponen una falsa.
     public var makeScreen: @Sendable () -> any ScreenIO
+    /// Si Ollama está listo con un modelo (`tria config`); las pruebas ponen uno de mentira.
+    public var checkOllama: @Sendable (OllamaServer, String) async -> OllamaCheck
 
     public init(environment: [String: String], currentDirectory: URL, configURL: URL, secrets: any SecretStore,
                 terminal: any Terminal, makeProvider: @escaping @Sendable (ProviderID, String, String) -> any LLMProvider,
-                lang: Lang, makeScreen: (@Sendable () -> any ScreenIO)? = nil) {
+                lang: Lang, makeScreen: (@Sendable () -> any ScreenIO)? = nil,
+                checkOllama: (@Sendable (OllamaServer, String) async -> OllamaCheck)? = nil) {
         self.environment = environment
         self.currentDirectory = currentDirectory
         self.configURL = configURL
@@ -26,6 +29,17 @@ public struct CLIEnvironment: Sendable {
         self.makeProvider = makeProvider
         self.lang = lang
         self.makeScreen = makeScreen ?? { TTYScreen() }
+        self.checkOllama = checkOllama ?? { server, model in await OllamaCheck.check(server: server, model: model) }
+    }
+
+    /// Dónde escucha Ollama según el entorno de este proceso.
+    public var ollamaServer: OllamaServer { OllamaServer(environment: environment) }
+
+    /// Un coste para enseñar. Con Ollama es 0, y si el servidor es este Mac se dice que no sale nada; si es otra
+    /// máquina, solo el 0: los documentos sí salen.
+    public func money(_ cost: Double?, provider: ProviderID) -> String {
+        guard provider == .ollama else { return L10n.money(cost, lang) }
+        return ollamaServer.isLocal ? t(.costLocal) : L10n.money(0, lang)
     }
 
     /// El entorno del proceso. Las pruebas pasan el suyo para ver qué proveedor monta.
@@ -45,7 +59,9 @@ public struct CLIEnvironment: Sendable {
             currentDirectory: URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true),
             configURL: UserConfig.defaultURL(environment: environment),
             secrets: KeychainSecretStore(), terminal: StandardTerminal(environment: environment),
-            makeProvider: { provider, model, key in ProviderFactory.make(provider, model: model, apiKey: key) },
+            makeProvider: { provider, model, key in
+                ProviderFactory.make(provider, model: model, apiKey: key, environment: environment)
+            },
             lang: Lang.detect(environment: environment))
         live.onInterrupt = { TerminalGuard.shared.interrupt(SIGINT) }
         #if DEBUG
@@ -110,6 +126,8 @@ public struct CLIEnvironment: Sendable {
 
     public func provider() throws -> (any LLMProvider, UserConfig) {
         let config = try UserConfig.load(from: configURL)
+        // Ollama no usa clave: ni se busca.
+        if !config.provider.needsKey { return (makeProvider(config.provider, config.resolvedModel, ""), config) }
         guard let key = try APIKeyResolver.resolve(config.provider, environment: environment, store: secrets) else {
             throw CLIError(t(.noKey, config.provider.rawValue, config.provider.environmentKey))
         }

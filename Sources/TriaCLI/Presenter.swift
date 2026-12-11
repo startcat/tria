@@ -118,12 +118,14 @@ enum Presenter {
         switch provider {
         case .anthropic: return "Anthropic"
         case .openai: return "OpenAI"
+        case .ollama: return "Ollama"
         }
     }
 
-    static func cost(_ usage: TokenUsage, model: String, _ env: CLIEnvironment, style: Style = .plain) -> String {
+    static func cost(_ usage: TokenUsage, model: String, provider: ProviderID, _ env: CLIEnvironment,
+                     style: Style = .plain) -> String {
         style.paint(env.t(.costLine, String(usage.inputTokens), String(usage.outputTokens),
-                          String(usage.cacheReadTokens), L10n.money(Pricing.cost(usage, model: model), env.lang)),
+                          String(usage.cacheReadTokens), env.money(Pricing.cost(usage, model: model), provider: provider)),
                     .muted)
     }
 

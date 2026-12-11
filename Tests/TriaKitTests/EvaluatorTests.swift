@@ -146,3 +146,20 @@ private final class FailAfter: @unchecked Sendable {
     #expect(ws.profile?.profile.taxID == "B00000000")
     #expect(try !ws.archiveFiles().contains { $0.relativePath == "PERFIL.md" })
 }
+
+@Test func evaluationSendsNoPageImagesToModelsThatCannotSee() async throws {
+    for sees in [true, false] {
+        let dir = try TempDir()
+        let ws = try SyntheticArchive.build(at: dir.url)
+        let scan = dir.url.appendingPathComponent("\(SyntheticArchive.documents[0].folder)/Escaneo - 2025-01-10.pdf")
+        try FixtureFactory.imageOnlyPDF(at: scan, lines: ["Factura de prueba 12"])
+        let provider = ScriptedProvider(acceptsImages: sees) { _ in
+            ScriptedProvider.proposalJSON(action: "pending", destination: "", filename: "", confidence: "low", doubt: "?")
+        }
+        let evaluator = Evaluator(provider: provider)
+        let plan = try evaluator.plan(workspace: ws, options: EvalOptions(sampleSize: 200))
+        _ = try await evaluator.run(plan, workspace: ws, options: EvalOptions(sampleSize: 200))
+        let withImages = await provider.requests.filter { !$0.images.isEmpty }.count
+        #expect(sees ? withImages == 1 : withImages == 0, "sees: \(sees)")
+    }
+}
