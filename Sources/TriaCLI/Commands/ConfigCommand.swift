@@ -21,6 +21,10 @@ struct ConfigCommand: TriaSubcommand {
             try config.save(to: env.configURL)
             env.say(.configSaved, env.configURL.path)
         }
+        if config.provider == .ollama {
+            try await showOllama(config, env)
+            return
+        }
         if setKey {
             let prompt = env.t(.keyPrompt, config.provider.rawValue)
             let key = (env.terminal.isInteractive ? env.terminal.askSecret(prompt) : env.terminal.ask(""))?
@@ -42,5 +46,19 @@ struct ConfigCommand: TriaSubcommand {
             keyDescription = env.t(.keyNone)
         }
         env.say(.configShow, config.provider.rawValue, config.resolvedModel, keyDescription)
+    }
+
+    /// Ollama no usa clave: se enseña el servidor y se avisa si no está listo o no es este Mac. La configuración ya se
+    /// ha guardado: los avisos no la deshacen.
+    private func showOllama(_ config: UserConfig, _ env: CLIEnvironment) async throws {
+        guard !setKey, !deleteKey else { throw CLIError(env.t(.ollamaNoKey)) }
+        let server = env.ollamaServer
+        env.say(.configShowOllama, config.resolvedModel, server.display)
+        if !server.isLocal { env.warn(.ollamaRemote, server.display) }
+        switch await env.checkOllama(server, config.resolvedModel) {
+        case .ready: break
+        case .serverDown: env.warn(.ollamaDown, server.display)
+        case .modelMissing: env.warn(.ollamaModelMissing, config.resolvedModel)
+        }
     }
 }

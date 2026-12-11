@@ -14,10 +14,13 @@ public struct CLIEnvironment: Sendable {
     public var lang: Lang
     /// La pantalla de la revisión a pantalla completa (spec CLI §5); las pruebas ponen una falsa.
     public var makeScreen: @Sendable () -> any ScreenIO
+    /// Si Ollama está listo con un modelo (`tria config`); las pruebas ponen uno de mentira.
+    public var checkOllama: @Sendable (OllamaServer, String) async -> OllamaCheck
 
     public init(environment: [String: String], currentDirectory: URL, configURL: URL, secrets: any SecretStore,
                 terminal: any Terminal, makeProvider: @escaping @Sendable (ProviderID, String, String) -> any LLMProvider,
-                lang: Lang, makeScreen: (@Sendable () -> any ScreenIO)? = nil) {
+                lang: Lang, makeScreen: (@Sendable () -> any ScreenIO)? = nil,
+                checkOllama: (@Sendable (OllamaServer, String) async -> OllamaCheck)? = nil) {
         self.environment = environment
         self.currentDirectory = currentDirectory
         self.configURL = configURL
@@ -26,7 +29,11 @@ public struct CLIEnvironment: Sendable {
         self.makeProvider = makeProvider
         self.lang = lang
         self.makeScreen = makeScreen ?? { TTYScreen() }
+        self.checkOllama = checkOllama ?? { server, model in await OllamaCheck.check(server: server, model: model) }
     }
+
+    /// Dónde escucha Ollama según el entorno de este proceso.
+    public var ollamaServer: OllamaServer { OllamaServer(environment: environment) }
 
     /// El entorno del proceso. Las pruebas pasan el suyo para ver qué proveedor monta.
     public static func live(environment: [String: String] = ProcessInfo.processInfo.environment) -> CLIEnvironment {

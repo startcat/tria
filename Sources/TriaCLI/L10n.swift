@@ -32,6 +32,7 @@ public enum L10n {
         case learnEstimate, learnConfirmSave, learnDraftSaved
         case templateAutonomo, templateSL, templateHogar, templateLearned
         case configShow, keyNone, keyFromEnv, keyPrompt, keySaved, keyDeleted, configSaved
+        case configShowOllama, ollamaNoKey, ollamaDown, ollamaModelMissing, ollamaRemote
         case rulesOK, rulesWarnMissingFolder, rulesWarnProtectedUnmatched, rulesInboxProtected, rulesDuplicatesProtected
         case suggestionsEmpty, suggestionLine, suggestionApplied, suggestionDiscarded, suggestionNotFound
         case analyzing, nothingToDo, inUse, ignoredFolders, itemProposal, itemConfidence, itemDoubt
@@ -241,6 +242,21 @@ public enum L10n {
         case .templateLearned: return ("regles apreses de la carpeta", "reglas aprendidas de la carpeta", "rules learned from the folder")
         case .configShow: return ("Proveïdor: {0} · model: {1} · key: {2}", "Proveedor: {0} · modelo: {1} · key: {2}",
                                   "Provider: {0} · model: {1} · key: {2}")
+        case .configShowOllama: return ("Proveïdor: ollama (experimental) · model: {0} · servidor: {1}",
+                                        "Proveedor: ollama (experimental) · modelo: {0} · servidor: {1}",
+                                        "Provider: ollama (experimental) · model: {0} · server: {1}")
+        case .ollamaNoKey: return ("Ollama no fa servir API key: no hi ha res a desar.",
+                                   "Ollama no usa API key: no hay nada que guardar.",
+                                   "Ollama doesn't use an API key: there is nothing to save.")
+        case .ollamaDown: return ("Ollama no està en marxa a {0}. Obre'l o executa `ollama serve`.",
+                                  "Ollama no está en marcha en {0}. Ábrelo o ejecuta `ollama serve`.",
+                                  "Ollama isn't running at {0}. Open it or run `ollama serve`.")
+        case .ollamaModelMissing: return ("El model «{0}» no és a Ollama. Baixa'l amb `ollama pull {0}`.",
+                                          "El modelo «{0}» no está en Ollama. Descárgalo con `ollama pull {0}`.",
+                                          "The model “{0}” isn't in Ollama. Download it with `ollama pull {0}`.")
+        case .ollamaRemote: return ("Compte: {0} no és aquest Mac; els documents aniran a aquella màquina.",
+                                    "Ojo: {0} no es este Mac; los documentos irán a esa máquina.",
+                                    "Note: {0} isn't this Mac; your documents will go to that machine.")
         case .keyNone: return ("sense configurar", "sin configurar", "not set")
         case .keyFromEnv: return ("des de {0}", "desde {0}", "from {0}")
         case .keyPrompt: return ("Enganxa la API key de {0} (no es mostrarà): ", "Pega la API key de {0} (no se mostrará): ",
