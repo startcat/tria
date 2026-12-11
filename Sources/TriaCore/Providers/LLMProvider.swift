@@ -7,12 +7,13 @@ public enum ProviderID: String, Codable, Sendable, CaseIterable {
 
     /// Modelos por defecto; se revisan con `tria eval` (spec R4). Anthropic: Sonnet 5.5, elegido el 14 oct de 2026
     /// con el archivo real: acierta como Opus 5.5 a mitad de coste, y Haiku 5.5 queda lejos.
-    /// Ollama: provisional hasta medirlo con el archivo real.
+    /// Ollama: Gemma 4 12B, elegido el 11 dic de 2026 con el archivo real: acierta la carpeta en el 55 % (Sonnet 5.5,
+    /// 61 %), ve los escaneados y cabe en un Mac de 16 GB; gemma4:26b no lo mejora y qwen3:8b se queda en el 36 %.
     public var defaultModel: String {
         switch self {
         case .anthropic: return "claude-sonnet-5-5"
         case .openai: return "gpt-5.4-mini"
-        case .ollama: return "qwen3:8b"
+        case .ollama: return "gemma4:12b"
         }
     }
 

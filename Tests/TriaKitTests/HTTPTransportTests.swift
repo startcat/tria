@@ -67,5 +67,7 @@ private let classify: @Sendable (Int, Data) -> RetryDecision = { status, _ in
     #expect(LLMError.invalidKey.isFatal && LLMError.quotaExceeded("x").isFatal)
     #expect(!LLMError.refused.isTransient && !LLMError.refused.isFatal)
     #expect(ProviderID.anthropic.defaultModel == "claude-sonnet-5-5")
+    // Ollama: elegido con `tria eval` sobre el archivo real (docs/research/2026-12-ollama-evaluacion.md).
+    #expect(ProviderID.ollama.defaultModel == "gemma4:12b")
     #expect(ProviderID.openai.environmentKey == "OPENAI_API_KEY")
 }
