@@ -118,6 +118,7 @@ enum Presenter {
         switch provider {
         case .anthropic: return "Anthropic"
         case .openai: return "OpenAI"
+        case .ollama: return "Ollama"
         }
     }
 

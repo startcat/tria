@@ -194,6 +194,9 @@ public struct QAProvider: LLMProvider {
                 + "Please go to Plans & Billing to upgrade or purchase credits."
         case .openai:
             return "You exceeded your current quota, please check your plan and billing details."
+        case .ollama:
+            // Ollama no tiene cuota: no hay mensaje real que imitar.
+            return "Ollama has no quota."
         }
     }
 

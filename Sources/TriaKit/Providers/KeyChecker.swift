@@ -24,6 +24,9 @@ public enum KeyChecker {
         case .openai:
             request = URLRequest(url: URL(string: "https://api.openai.com/v1/models")!)
             request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        case .ollama:
+            // Ollama no usa clave: no hay nada que comprobar (lo suyo es `OllamaCheck`).
+            return .unknown
         }
         request.httpMethod = "GET"
         request.timeoutInterval = 10

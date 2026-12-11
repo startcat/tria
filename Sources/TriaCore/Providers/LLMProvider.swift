@@ -2,22 +2,35 @@ import Foundation
 
 public enum ProviderID: String, Codable, Sendable, CaseIterable {
     case anthropic, openai
+    /// Un modelo de Ollama en este Mac: sin clave y sin que salga nada (spec de Ollama en el CLI, 2026-12-11).
+    case ollama
 
     /// Modelos por defecto; se revisan con `tria eval` (spec R4). Anthropic: Sonnet 5.5, elegido el 14 oct de 2026
     /// con el archivo real: acierta como Opus 5.5 a mitad de coste, y Haiku 5.5 queda lejos.
+    /// Ollama: provisional hasta medirlo con el archivo real.
     public var defaultModel: String {
         switch self {
         case .anthropic: return "claude-sonnet-5-5"
         case .openai: return "gpt-5.4-mini"
+        case .ollama: return "qwen3:8b"
         }
     }
 
+    /// La variable con la clave. Ollama no usa clave: ninguna.
     public var environmentKey: String {
         switch self {
         case .anthropic: return "ANTHROPIC_API_KEY"
         case .openai: return "OPENAI_API_KEY"
+        case .ollama: return ""
         }
     }
+
+    /// Si hace falta una clave para leer.
+    public var needsKey: Bool { self != .ollama }
+
+    /// Cuántos documentos se leen a la vez. Con Ollama el límite es el propio Mac, y en paralelo reservaría memoria de
+    /// contexto por cada petición.
+    public var concurrency: Int { self == .ollama ? 1 : 4 }
 }
 
 public struct LLMImage: Sendable, Equatable {
@@ -105,6 +118,13 @@ public enum LLMError: Error, Equatable, Sendable {
     case badResponse(String)
     /// Límite del servicio de la IA de Tria; el texto es `TriaAPI.ErrorCode.rawValue`. Solo lo lanza ese proveedor.
     case serviceLimit(String)
+    /// Ollama no responde en esa dirección: no está en marcha.
+    case localServerUnreachable(String)
+    /// Ollama no tiene ese modelo descargado.
+    case localModelMissing(String)
+    /// La petición, con unos tantos tokens estimados, no cabe en el contexto máximo del modelo local. Lo que no cabe es
+    /// la parte común (reglas y árbol), así que no cabría ningún documento.
+    case contextTooSmall(Int)
 
     /// Se pausa el lote sin mover nada (spec §10).
     public var isTransient: Bool {
@@ -114,10 +134,11 @@ public enum LLMError: Error, Equatable, Sendable {
         }
     }
 
-    /// No tiene sentido seguir: hay que arreglar la key o la cuenta.
+    /// No tiene sentido seguir: hay que arreglar la key, la cuenta o el Ollama local.
     public var isFatal: Bool {
         switch self {
-        case .invalidKey, .keyWithoutWorkspace, .quotaExceeded, .serviceLimit: return true
+        case .invalidKey, .keyWithoutWorkspace, .quotaExceeded, .serviceLimit,
+             .localServerUnreachable, .localModelMissing, .contextTooSmall: return true
         default: return false
         }
     }
