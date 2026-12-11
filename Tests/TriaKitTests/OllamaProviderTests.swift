@@ -9,6 +9,10 @@ private let okResponse = """
  "done":true,"done_reason":"stop","prompt_eval_count":2000,"eval_count":60}
 """
 
+/// `/api/show` de un modelo sin visión ni razonamiento: la primera petición de cada proveedor.
+private let showPlain = #"{"capabilities":["completion"]}"#
+private let notFound = #"{"error":"model \"qwen3:8b\" not found, try pulling it first"}"#
+
 private func request(userText: String = "DOC", images: [LLMImage] = []) -> LLMRequest {
     LLMRequest(system: "SYSTEM", cachedContext: "RULES+TREE", userText: userText, images: images,
                schemaName: "proposal", schema: ["type": "object"], maxOutputTokens: 4096)
@@ -26,7 +30,7 @@ private func chatBody(_ transport: StubTransport) async -> JSONValue? {
 }
 
 @Test func buildsTheChatRequest() async throws {
-    let transport = StubTransport([.http(200, okResponse)])
+    let transport = StubTransport([.http(200, showPlain), .http(200, okResponse)])
     _ = try await provider(transport).complete(request())
 
     let requests = await transport.requests
@@ -52,7 +56,7 @@ private func chatBody(_ transport: StubTransport) async -> JSONValue? {
 }
 
 @Test func readsTextAndUsage() async throws {
-    let response = try await provider(StubTransport([.http(200, okResponse)])).complete(request())
+    let response = try await provider(StubTransport([.http(200, showPlain), .http(200, okResponse)])).complete(request())
     #expect(response.text == "{\"action\":\"pending\"}")
     #expect(response.usage == TokenUsage(inputTokens: 2000, outputTokens: 60))
     #expect(response.model == "qwen3:8b")
@@ -61,14 +65,14 @@ private func chatBody(_ transport: StubTransport) async -> JSONValue? {
 @Test func lengthStopIsTruncated() async {
     let cut = okResponse.replacingOccurrences(of: "\"done_reason\":\"stop\"", with: "\"done_reason\":\"length\"")
     await #expect(throws: LLMError.truncated) {
-        _ = try await provider(StubTransport([.http(200, cut)])).complete(request())
+        _ = try await provider(StubTransport([.http(200, showPlain), .http(200, cut)])).complete(request())
     }
 }
 
 @Test func emptyContentIsBadResponse() async {
     let empty = #"{"model":"qwen3:8b","message":{"role":"assistant","content":""},"done":true,"done_reason":"stop"}"#
     await #expect {
-        _ = try await provider(StubTransport([.http(200, empty)])).complete(request())
+        _ = try await provider(StubTransport([.http(200, showPlain), .http(200, empty)])).complete(request())
     } throws: { error in
         if case LLMError.badResponse = error { return true }
         return false
@@ -91,7 +95,7 @@ private func chatBody(_ transport: StubTransport) async -> JSONValue? {
 }
 
 @Test func refusesWhatDoesNotFitAndSendsNothing() async {
-    let transport = StubTransport([.http(200, okResponse)])
+    let transport = StubTransport([.http(200, showPlain), .http(200, okResponse)])
     await #expect {
         _ = try await provider(transport).complete(request(userText: String(repeating: "a", count: 200_000)))
     } throws: { error in
@@ -121,4 +125,100 @@ private func chatBody(_ transport: StubTransport) async -> JSONValue? {
     #expect(LLMError.localServerUnreachable("http://127.0.0.1:11434").isFatal)
     #expect(LLMError.localModelMissing("qwen3:8b").isFatal)
     #expect(LLMError.contextTooSmall(70_000).isFatal)
+}
+
+// MARK: - Errores, imágenes y razonamiento
+
+@Test func refusedConnectionIsUnreachableWithoutRetry() async {
+    let transport = StubTransport([.network(.cannotConnectToHost)])
+    await #expect(throws: LLMError.localServerUnreachable("http://127.0.0.1:11434")) {
+        _ = try await provider(transport).complete(request())
+    }
+    #expect(await transport.requests.count == 1)
+}
+
+@Test func refusedChatIsUnreachableWithoutRetry() async {
+    let transport = StubTransport([.http(200, showPlain), .network(.cannotConnectToHost)])
+    await #expect(throws: LLMError.localServerUnreachable("http://127.0.0.1:11434")) {
+        _ = try await provider(transport).complete(request())
+    }
+    #expect(await transport.requests.count == 2)
+}
+
+@Test func missingModelIs404FromOllama() async {
+    await #expect(throws: LLMError.localModelMissing("qwen3:8b")) {
+        _ = try await provider(StubTransport([.http(404, notFound)])).complete(request())
+    }
+    await #expect(throws: LLMError.localModelMissing("qwen3:8b")) {
+        _ = try await provider(StubTransport([.http(200, showPlain), .http(404, notFound)])).complete(request())
+    }
+}
+
+@Test func foreign404IsRejected() async {
+    let html = "<html>Not Found</html>"
+    await #expect {
+        _ = try await provider(StubTransport([.http(404, html), .http(404, html)])).complete(request())
+    } throws: { error in
+        if case LLMError.rejected(let status, _) = error { return status == 404 }
+        return false
+    }
+}
+
+@Test func serverErrorRetriesOnceThenUnavailable() async {
+    let transport = StubTransport([.http(200, showPlain), .http(500, #"{"error":"out of memory"}"#),
+                                   .http(500, #"{"error":"out of memory"}"#)])
+    let twice = OllamaProvider(server: OllamaServer(environment: [:]), model: "qwen3:8b", transport: transport,
+                               policy: RetryPolicy(maxAttempts: 2, sleep: { _ in }))
+    await #expect(throws: LLMError.unavailable("out of memory")) {
+        _ = try await twice.complete(request())
+    }
+    #expect(await transport.requests.filter { $0.url?.path == "/api/chat" }.count == 2)
+}
+
+@Test func asksTheModelForItsCapabilities() async throws {
+    let transport = StubTransport([.http(200, showPlain), .http(200, okResponse)])
+    _ = try await provider(transport).complete(request())
+    let show = try #require(await transport.requests.first)
+    #expect(show.url?.absoluteString == "http://127.0.0.1:11434/api/show")
+    #expect(show.httpMethod == "POST")
+    let body = try JSONDecoder().decode(JSONValue.self, from: try #require(show.httpBody))
+    #expect(body["model"] == "qwen3:8b")
+}
+
+@Test func sendsImagesOnlyToVisionModels() async throws {
+    let images = [LLMImage(jpeg: Data([0xFF, 0xD8]))]
+    let plain = StubTransport([.http(200, showPlain), .http(200, okResponse)])
+    _ = try await provider(plain).complete(request(images: images))
+    #expect(await chatBody(plain)?["messages"]?.arrayValue?[1]["images"] == nil)
+
+    let vision = StubTransport([.http(200, #"{"capabilities":["completion","vision"]}"#), .http(200, okResponse)])
+    _ = try await provider(vision).complete(request(images: images))
+    #expect(await chatBody(vision)?["messages"]?.arrayValue?[1]["images"] == ["/9g="])
+}
+
+@Test func disablesThinkingOnlyWhereItExists() async throws {
+    let thinking = StubTransport([.http(200, #"{"capabilities":["completion","thinking"]}"#), .http(200, okResponse)])
+    _ = try await provider(thinking).complete(request())
+    #expect(await chatBody(thinking)?["think"] == false)
+
+    let plain = StubTransport([.http(200, showPlain), .http(200, okResponse)])
+    _ = try await provider(plain).complete(request())
+    #expect(await chatBody(plain)?["think"] == nil)
+}
+
+@Test func showFailureMeansNoExtras() async throws {
+    let transport = StubTransport([.http(500, #"{"error":"boom"}"#), .http(200, okResponse)])
+    let response = try await provider(transport).complete(request(images: [LLMImage(jpeg: Data([0xFF, 0xD8]))]))
+    #expect(response.text == "{\"action\":\"pending\"}")
+    let body = await chatBody(transport)
+    #expect(body?["think"] == nil)
+    #expect(body?["messages"]?.arrayValue?[1]["images"] == nil)
+}
+
+@Test func asksCapabilitiesOncePerProvider() async throws {
+    let transport = StubTransport([.http(200, showPlain), .http(200, okResponse), .http(200, okResponse)])
+    let ollama = provider(transport)
+    _ = try await ollama.complete(request())
+    _ = try await ollama.complete(request())
+    #expect(await transport.requests.filter { $0.url?.path == "/api/show" }.count == 1)
 }
