@@ -9,8 +9,8 @@ public struct OllamaProvider: LLMProvider {
     private let transport: any HTTPTransport
     private let policy: RetryPolicy
 
-    /// Los contextos que se piden, de menor a mayor. Casi todas las peticiones caben en el primero, así que el valor no
-    /// cambia dentro de un lote: si cambiara, Ollama recargaría el modelo.
+    /// Los contextos que se piden, de menor a mayor. Dentro de una ejecución el valor solo sube (`ContextFloor`): cada
+    /// cambio hace que Ollama recargue el modelo, y alternar entre 16k y 32k lo recargaba decenas de veces por lote.
     static let contextSizes = [16_384, 32_768, 65_536]
     /// Lo que cuenta una imagen al estimar, por lo alto (los modelos con visión van de ~1.700 a ~3.000).
     static let tokensPerImage = 3_000
@@ -47,13 +47,15 @@ public struct OllamaProvider: LLMProvider {
         return try Self.parse(data)
     }
 
-    /// Solo los modelos con visión reciben imágenes. Si no se puede saber, sin imágenes: queda el texto del OCR.
+    /// Solo los modelos con visión reciben imágenes. Si Ollama no responde o falta el modelo, se preparan igual: así un
+    /// escaneado sin texto llega a la primera petición, que da el error, y no queda guardado como «sin texto».
     public func acceptsImages() async -> Bool {
-        (try? await capabilities())?.vision ?? false
+        do { return try await capabilities().vision } catch { return true }
     }
 
-    /// Lo que sabe hacer el modelo, preguntado una vez por proveedor (`/api/show`). Si Ollama no responde o falta el
-    /// modelo, se dice ya; cualquier otro fallo se toma como «sin visión ni razonamiento» y se sigue.
+    /// Lo que sabe hacer el modelo, preguntado a `/api/show` hasta que responde bien (luego, una vez por proveedor). Si
+    /// Ollama no responde o falta el modelo, se dice ya; cualquier otro fallo vale como «sin visión ni razonamiento»
+    /// para esa petición, y la siguiente vuelve a preguntar para no quedarse sin el límite del modelo.
     func capabilities() async throws -> OllamaCapabilities {
         if let known = await capabilitiesCache.value { return known }
         var urlRequest = jsonRequest(path: "api/show", timeout: 30)
@@ -63,11 +65,11 @@ public struct OllamaProvider: LLMProvider {
             let (data, response) = try await transport.send(urlRequest)
             switch Self.classify(status: response.statusCode, data: data, model: model) {
             case .success:
-                let names = (try? JSONDecoder().decode(JSONValue.self, from: data))?["capabilities"]?.arrayValue?
-                    .compactMap(\.stringValue) ?? []
                 let json = try? JSONDecoder().decode(JSONValue.self, from: data)
+                let names = json?["capabilities"]?.arrayValue?.compactMap(\.stringValue) ?? []
                 found = OllamaCapabilities(vision: names.contains("vision"), thinking: names.contains("thinking"),
                                            contextLength: Self.contextLength(json?["model_info"]))
+                await capabilitiesCache.store(found)
             case .fail(.localModelMissing(let name)):
                 throw LLMError.localModelMissing(name)
             default:
@@ -78,7 +80,6 @@ public struct OllamaProvider: LLMProvider {
         } catch {
             // Sin respuesta útil: se lee sin extras.
         }
-        await capabilitiesCache.store(found)
         return found
     }
 

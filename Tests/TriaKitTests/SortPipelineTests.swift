@@ -1029,3 +1029,19 @@ private func inboxScan(_ dir: TempDir) throws {
     _ = try await SortPipeline(workspace: ws, provider: other).plan()
     #expect(await other.requests.isEmpty)
 }
+
+@Test func aStoppedOllamaLeavesNoUnreadableReadingBehind() async throws {
+    // Con Ollama parado, una foto sin texto no se guarda como «sin texto»: cuando arranca, se lee de verdad.
+    let dir = try TempDir()
+    let ws = try WorkspaceFixture.make(in: dir)
+    let url = dir.url.appendingPathComponent("99-Pendiente/foto.pdf")
+    try FixtureFactory.imageOnlyPDF(at: url, lines: [])
+    try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-60)], ofItemAtPath: url.path)
+    let stopped = OllamaProvider(server: OllamaServer(environment: [:]), model: "gemma4:12b",
+                                 transport: StubTransport([]), policy: .immediate)
+    _ = try? await SortPipeline(workspace: ws, provider: stopped).plan()
+
+    let running = ScriptedProvider(id: .ollama, model: "gemma4:12b") { _ in modelo }
+    _ = try await SortPipeline(workspace: ws, provider: running).plan()
+    #expect(await running.requests.count == 1)
+}

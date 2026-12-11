@@ -76,13 +76,14 @@ Tria can read your documents with a model running on your own Mac through [Ollam
 key and nothing leaving the Mac:
 
 ```bash
-ollama pull gemma4:12b                       # once, about 8 GB; any model you have in Ollama works
+ollama pull gemma4:12b                       # once, about 8 GB; other models with a 16K+ context work too
 tria config --provider ollama                # gemma4:12b by default; or --model <name>
 tria sort
 ```
 
-Tria talks to Ollama at `http://127.0.0.1:11434`, or at `OLLAMA_HOST` if you set it. It sizes the model's context for
-each request (up to 65,536 tokens, or less if the model takes less) and never sends a prompt that would be cut. It reads
+Tria talks to Ollama at `http://127.0.0.1:11434`, or at `OLLAMA_HOST` if you set it. It sizes the model's context to
+what the documents need (up to 65,536 tokens, or less if the model takes less), only raising it during a run so the
+model isn't reloaded, and never sends a prompt that would be cut. It reads
 one document at a time, and prepares page images only for models that can see them; the rest use the text recognized
 on the Mac. Readings made with Ollama are never reused by a cloud provider. Local models are less accurate than the
 cloud ones: on a sample of 100 real business documents, `gemma4:12b` chose the right folder for 55% of them and Claude

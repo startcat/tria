@@ -226,7 +226,9 @@ private func chatBody(_ transport: StubTransport) async -> JSONValue? {
 @Test func acceptsImagesOnlyWithVision() async {
     #expect(await provider(StubTransport([.http(200, showPlain)])).acceptsImages() == false)
     #expect(await provider(StubTransport([.http(200, #"{"capabilities":["vision"]}"#)])).acceptsImages())
-    #expect(await provider(StubTransport([.network(.cannotConnectToHost)])).acceptsImages() == false)
+    // Si Ollama no responde, se preparan imágenes: la primera petición dará el error sin guardar nada como «sin texto».
+    #expect(await provider(StubTransport([.network(.cannotConnectToHost)])).acceptsImages())
+    #expect(await provider(StubTransport([.http(404, notFound)])).acceptsImages())
 }
 
 // MARK: - Nunca recortado: cifras, imágenes y el límite del modelo
@@ -280,4 +282,14 @@ private let showWithLimit = #"{"capabilities":["completion"],"model_info":{"gene
     #expect(await chatBody(transport)?["options"]?["num_ctx"] == 32768)
     _ = try await ollama.complete(request())
     #expect(await chatBody(transport)?["options"]?["num_ctx"] == 32768)
+}
+
+@Test func aFailedShowIsAskedAgainSoTheModelLimitIsKnown() async throws {
+    // Un fallo pasajero de /api/show no deja la ejecución sin el límite del modelo (Ollama recortaría sin avisar).
+    let transport = StubTransport([.http(500, #"{"error":"busy"}"#), .http(200, okResponse),
+                                   .http(200, showWithLimit), .http(200, okResponse)])
+    let ollama = provider(transport)
+    _ = try await ollama.complete(request())
+    _ = try await ollama.complete(request(userText: String(repeating: "a", count: 100_000)))
+    #expect(await chatBody(transport)?["options"]?["num_ctx"] == 40960)
 }
