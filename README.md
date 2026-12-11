@@ -70,6 +70,22 @@ tria undo --last                             # if something isn't right
 The templates are for Spain: `autonomo` (freelancer), `sl` (company) and `hogar` (home), in Spanish (`--lang es`) or
 Catalan (`--lang ca`). With `--learn`, Tria learns the rules from how your folder is already organized.
 
+### Local models with Ollama (experimental)
+
+Tria can read your documents with a model running on your own Mac through [Ollama](https://ollama.com), with no API
+key and nothing leaving the Mac:
+
+```bash
+ollama pull qwen3:8b                         # once; any model you have in Ollama works
+tria config --provider ollama --model qwen3:8b
+tria sort
+```
+
+Tria talks to Ollama at `http://127.0.0.1:11434`, or at `OLLAMA_HOST` if you set it. It sizes the model's context for
+each request (up to 65,536 tokens) and never sends a prompt that would be cut. It reads one document at a time, and
+sends page images only to models that can see them; the rest use the text recognized on the Mac. Local models are
+usually less accurate than the cloud ones: measure yours with `tria eval`.
+
 ## Commands
 
 | Command | What it does |
@@ -119,6 +135,7 @@ what you receive. `tria rules check` validates both.
 - `tria sort --dry-run --show-prompt` prints exactly what is sent, before sending it, and moves nothing.
 - No telemetry. Keys live only in the Keychain or in `ANTHROPIC_API_KEY` / `OPENAI_API_KEY`. OpenAI is called with
   `store: false`.
+- With Ollama, nothing leaves your Mac, unless `OLLAMA_HOST` points to another machine (`tria config` warns you).
 - The CLI never uses Tria AI, the Mac app's optional paid AI. Its client contract is in `Sources/TriaCore/TriaAPI/`,
   so you can see what the app sends when you choose it; the [privacy policy](https://tria.lyn.cat/en/privacy)
   explains what is stored and for how long.

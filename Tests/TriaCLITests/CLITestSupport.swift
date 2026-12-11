@@ -94,11 +94,11 @@ struct CLIHarness {
     init(provider: ScriptedProvider? = nil, answers: [String] = [], interactive: Bool = true,
          key: String? = "sk-ant-test-key-123", capabilities: TerminalCapabilities = .plain,
          screen: (any ScreenIO & Sendable)? = nil, environment: [String: String] = [:],
-         ollama: OllamaCheck = .ready) throws {
+         ollama: OllamaCheck = .ready, custom: (any LLMProvider)? = nil) throws {
         dir = try TempDir("tria-cli")
         terminal = ScriptedTerminal(answers: answers, interactive: interactive, capabilities: capabilities)
         secrets = InMemorySecretStore(key.map { [.anthropic: $0] } ?? [:])
-        let scripted = provider ?? ScriptedProvider { _ in "" }
+        let scripted: any LLMProvider = custom ?? provider ?? ScriptedProvider { _ in "" }
         // Sin pantalla guionizada, una sin teclas: una prueba nunca abre el terminal de verdad.
         let fake: any ScreenIO & Sendable = screen ?? FakeScreen(keys: [])
         // Ollama, de mentira también: una prueba nunca llama al de este Mac.

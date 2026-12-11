@@ -32,7 +32,7 @@ public enum L10n {
         case learnEstimate, learnConfirmSave, learnDraftSaved
         case templateAutonomo, templateSL, templateHogar, templateLearned
         case configShow, keyNone, keyFromEnv, keyPrompt, keySaved, keyDeleted, configSaved
-        case configShowOllama, ollamaNoKey, ollamaDown, ollamaModelMissing, ollamaRemote
+        case configShowOllama, ollamaNoKey, ollamaDown, ollamaModelMissing, ollamaRemote, ollamaTooLong, costLocal
         case rulesOK, rulesWarnMissingFolder, rulesWarnProtectedUnmatched, rulesInboxProtected, rulesDuplicatesProtected
         case suggestionsEmpty, suggestionLine, suggestionApplied, suggestionDiscarded, suggestionNotFound
         case analyzing, nothingToDo, inUse, ignoredFolders, itemProposal, itemConfidence, itemDoubt
@@ -359,6 +359,14 @@ public enum L10n {
                                 "Tokens: {0} de entrada · {1} de salida · {2} de caché · coste aproximado: {3}",
                                 "Tokens: {0} input · {1} output · {2} cached · approximate cost: {3}")
         case .costUnknown: return ("desconegut", "desconocido", "unknown")
+        case .costLocal: return ("0 USD, sense sortir d'aquest Mac", "0 USD, sin salir de este Mac",
+                                 "0 USD, without leaving this Mac")
+        case .ollamaTooLong: return ("La petició no cap al context del model local (uns {0} tokens; el màxim és 65.536). "
+                                     + "Escurça TRIA.md o l'arbre de carpetes.",
+                                     "La petición no cabe en el contexto del modelo local (unos {0} tokens; el máximo es "
+                                     + "65.536). Acorta TRIA.md o el árbol de carpetas.",
+                                     "The request doesn't fit the local model's context (about {0} tokens; the maximum "
+                                     + "is 65,536). Shorten TRIA.md or the folder tree.")
         case .chooseAction: return ("Què fem? [t] aplicar-ho tot · [a] només confiança alta · [r] revisar un a un · [n] res: ",
                                     "¿Qué hacemos? [t] aplicar todo · [a] solo confianza alta · [r] revisar uno a uno · [n] nada: ",
                                     "What now? [t] apply all · [a] high confidence only · [r] review one by one · [n] nothing: ")

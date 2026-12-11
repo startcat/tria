@@ -14,8 +14,11 @@ import Testing
     #expect(abs(estimate - 4.0) < 0.000_001)
 }
 
+/// Los de pago: un modelo de Ollama no tiene precio, corre en el Mac.
 @Test func everyDefaultModelHasAPrice() {
-    for provider in ProviderID.allCases { #expect(Pricing.price(for: provider.defaultModel) != nil) }
+    for provider in ProviderID.allCases where provider.needsKey {
+        #expect(Pricing.price(for: provider.defaultModel) != nil)
+    }
 }
 
 @Test func factoryBuildsTheRightProvider() {

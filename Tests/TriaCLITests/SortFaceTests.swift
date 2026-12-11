@@ -210,3 +210,76 @@ struct SortFaceTests {
         #expect(cli.terminal.output.contains("Confianza alta"))
     }
 }
+
+// MARK: - Ollama
+
+private func ollamaConfig(_ cli: CLIHarness) throws {
+    try UserConfig(provider: .ollama, model: "qwen3:8b").save(to: cli.env.configURL)
+}
+
+/// Cuenta cuántas lecturas hay a la vez.
+private actor InFlightProbe: LLMProvider {
+    nonisolated let id = ProviderID.anthropic
+    nonisolated let model = "probe"
+    private(set) var maxInFlight = 0
+    private var inFlight = 0
+
+    func complete(_ request: LLMRequest) async throws -> LLMResponse {
+        inFlight += 1
+        maxInFlight = max(maxInFlight, inFlight)
+        try await Task.sleep(nanoseconds: 30_000_000)
+        inFlight -= 1
+        return LLMResponse(text: modelo, usage: TokenUsage(inputTokens: 1, outputTokens: 1), model: model)
+    }
+}
+
+@Test func sortWithOllamaNeedsNoKey() async throws {
+    let cli = try CLIHarness(provider: answering(["alta.pdf": modelo]), key: nil)
+    try ollamaConfig(cli)
+    _ = try WorkspaceFixture.make(in: cli.dir)
+    try inboxPDF(cli.dir, "alta.pdf")
+    #expect(try await cli.run(["sort", "--dry-run"]) == 0)
+    #expect(!cli.terminal.transcript.contains("Falta la API key"))
+    #expect(cli.terminal.output.contains("1 listo"))
+}
+
+@Test func ollamaReadsOneAtATime() async throws {
+    for (provider, onlyOne) in [(ProviderID.ollama, true), (.anthropic, false)] {
+        let probe = InFlightProbe()
+        let cli = try CLIHarness(custom: probe)
+        try UserConfig(provider: provider).save(to: cli.env.configURL)
+        _ = try WorkspaceFixture.make(in: cli.dir)
+        for name in ["a.pdf", "b.pdf", "c.pdf", "d.pdf"] { try inboxPDF(cli.dir, name) }
+        #expect(try await cli.run(["sort", "--dry-run"]) == 0)
+        let most = await probe.maxInFlight
+        #expect(onlyOne ? most == 1 : most > 1, "\(provider): \(most) a la vez")
+    }
+}
+
+@Test func ollamaStoppingMidBatchStopsWithAClearMessage() async throws {
+    let cli = try CLIHarness(provider: ScriptedProvider { request in
+        if request.userText.contains("Original file name: b.pdf\n") {
+            throw LLMError.localServerUnreachable("http://127.0.0.1:11434")
+        }
+        return modelo
+    }, key: nil)
+    try ollamaConfig(cli)
+    _ = try WorkspaceFixture.make(in: cli.dir)
+    for name in ["a.pdf", "b.pdf"] { try inboxPDF(cli.dir, name) }
+    #expect(try await cli.run(["sort", "--auto"]) != 0)
+    #expect(cli.terminal.transcript.contains("Ollama no está en marcha en http://127.0.0.1:11434"))
+    #expect(exists(cli, "99-Pendiente/a.pdf") && exists(cli, "99-Pendiente/b.pdf"))
+}
+
+@Test func missingModelAndTooLongHaveTheirMessages() async throws {
+    let cases: [(LLMError, String)] = [(.localModelMissing("qwen3:8b"), "`ollama pull qwen3:8b`"),
+                                       (.contextTooSmall(70000), "unos 70000 tokens")]
+    for (error, text) in cases {
+        let cli = try CLIHarness(provider: ScriptedProvider { _ in throw error }, key: nil)
+        try ollamaConfig(cli)
+        _ = try WorkspaceFixture.make(in: cli.dir)
+        try inboxPDF(cli.dir, "a.pdf")
+        #expect(try await cli.run(["sort", "--dry-run"]) != 0)
+        #expect(cli.terminal.transcript.contains(text))
+    }
+}

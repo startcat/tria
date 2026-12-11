@@ -82,7 +82,7 @@ struct RulesCommand: ParsableCommand {
             let (provider, config) = try env.provider()
             let learner = RulesLearner(provider: provider)
             let plan = try learner.plan(root: workspace.root)
-            let cost = L10n.money(plan.estimatedCost(model: config.resolvedModel), env.lang)
+            let cost = env.money(plan.estimatedCost(model: config.resolvedModel), provider: config.provider)
             guard try env.confirm(.learnEstimate, String(plan.samples.count), cost, assumeYes: yes) else {
                 env.say(.cancelled)
                 return
@@ -151,7 +151,8 @@ struct RulesCommand: ParsableCommand {
             if !yes && !env.terminal.isInteractive { throw CLIError(env.t(.nonInteractive)) }
             let (provider, config) = try env.provider()
             let asker = RulesAsker(provider: provider)
-            env.say(.rulesAskEstimate, L10n.money(asker.estimatedCost(for: workspace, model: config.resolvedModel), env.lang),
+            env.say(.rulesAskEstimate, env.money(asker.estimatedCost(for: workspace, model: config.resolvedModel),
+                                                provider: config.provider),
                     config.resolvedModel)
             let (result, _) = try await env.terminal.withActivity(env.t(.rulesAskThinking), done: { _, seconds in
                 Presenter.done(env.t(.rulesAskDone, String(seconds)), style: env.errorStyle)

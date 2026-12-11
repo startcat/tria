@@ -99,3 +99,19 @@ private final class Counter: @unchecked Sendable {
     func increment() -> Int { lock.withLock { count += 1; return count } }
     var value: Int { lock.withLock { count } }
 }
+
+@Test func evalWithOllamaShowsNoMoneyLeavesTheMac() async throws {
+    let cli = try CLIHarness(provider: oracle(), answers: ["s"], key: nil)
+    try UserConfig(provider: .ollama, model: "qwen3:8b").save(to: cli.env.configURL)
+    #expect(try await cli.run(["eval", "--synthetic"]) == 0)
+    #expect(cli.terminal.transcript.contains("Coste estimado: 0 USD, sin salir de este Mac"))
+    #expect(cli.terminal.transcript.contains("coste aproximado: 0 USD, sin salir de este Mac"))
+}
+
+@Test func evalWithARemoteOllamaPromisesNothing() async throws {
+    let cli = try CLIHarness(provider: oracle(), answers: ["s"], key: nil, environment: ["OLLAMA_HOST": "192.168.1.10"])
+    try UserConfig(provider: .ollama, model: "qwen3:8b").save(to: cli.env.configURL)
+    #expect(try await cli.run(["eval", "--synthetic"]) == 0)
+    #expect(cli.terminal.transcript.contains("Coste estimado: 0,0000 USD"))
+    #expect(!cli.terminal.transcript.contains("sin salir de este Mac"))
+}
