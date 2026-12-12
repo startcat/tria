@@ -32,6 +32,8 @@ public struct OllamaProvider: LLMProvider {
     }
 
     public func complete(_ request: LLMRequest) async throws -> LLMResponse {
+        // Un modelo cloud no se ejecuta en este Mac: se rechaza antes de preguntar nada a Ollama.
+        if Self.isCloudModelName(model) { throw LLMError.localModelIsCloud(model) }
         // Lo que no cabría en ningún modelo se rechaza sin preguntar nada a Ollama.
         _ = try Self.contextSize(for: request)
         let capabilities = try await capabilities()
@@ -66,6 +68,7 @@ public struct OllamaProvider: LLMProvider {
             switch Self.classify(status: response.statusCode, data: data, model: model) {
             case .success:
                 let json = try? JSONDecoder().decode(JSONValue.self, from: data)
+                if let json, Self.isRemote(json) { throw LLMError.localModelIsCloud(model) }
                 let names = json?["capabilities"]?.arrayValue?.compactMap(\.stringValue) ?? []
                 found = OllamaCapabilities(vision: names.contains("vision"), thinking: names.contains("thinking"),
                                            contextLength: Self.contextLength(json?["model_info"]))
@@ -81,6 +84,19 @@ public struct OllamaProvider: LLMProvider {
             // Sin respuesta útil: se lee sin extras.
         }
         return found
+    }
+
+    /// Los modelos cloud de Ollama llevan la etiqueta `cloud` o una que acaba en `-cloud` (`gemma4:cloud`,
+    /// `gpt-oss:120b-cloud`); `cloudy:7b` no lo es.
+    public static func isCloudModelName(_ name: String) -> Bool {
+        guard let tag = name.lowercased().split(separator: ":", omittingEmptySubsequences: false).last,
+              name.contains(":") else { return false }
+        return tag == "cloud" || tag.hasSuffix("-cloud")
+    }
+
+    /// `/api/tags` y `/api/show` traen `remote_host` o `remote_model` (no vacíos) cuando el modelo lo ejecuta otro.
+    static func isRemote(_ json: JSONValue) -> Bool {
+        ["remote_host", "remote_model"].contains { !(json[$0]?.stringValue ?? "").isEmpty }
     }
 
     /// El contexto máximo del modelo: la clave `<arquitectura>.context_length` de `model_info`.

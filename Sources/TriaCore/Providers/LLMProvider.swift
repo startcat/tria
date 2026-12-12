@@ -123,6 +123,8 @@ public enum LLMError: Error, Equatable, Sendable {
     case localServerUnreachable(String)
     /// Ollama no tiene ese modelo descargado.
     case localModelMissing(String)
+    /// Es un modelo «cloud» de Ollama: se pide al Ollama local, pero lo ejecuta ollama.com y los documentos saldrían del Mac.
+    case localModelIsCloud(String)
     /// La petición necesita unos tantos tokens (con su salida) y como mucho caben `limit`: el límite del modelo local o,
     /// si es mayor, el tope de Tria. Lo que no cabe es la parte común (reglas y árbol), así que no cabría ningún documento.
     case contextTooSmall(needed: Int, limit: Int)
@@ -139,7 +141,7 @@ public enum LLMError: Error, Equatable, Sendable {
     public var isFatal: Bool {
         switch self {
         case .invalidKey, .keyWithoutWorkspace, .quotaExceeded, .serviceLimit,
-             .localServerUnreachable, .localModelMissing, .contextTooSmall: return true
+             .localServerUnreachable, .localModelMissing, .localModelIsCloud, .contextTooSmall: return true
         default: return false
         }
     }

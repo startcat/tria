@@ -34,3 +34,23 @@ private let server = OllamaServer(environment: [:])
     let transport = StubTransport([.http(404, "<html>Not Found</html>")])
     #expect(await OllamaCheck.check(server: server, model: "qwen3:8b", transport: transport) == .serverDown)
 }
+
+@Test func cloudNameIsReportedWithoutAskingTheServer() async {
+    let transport = StubTransport([.http(200, #"{"models":[{"name":"gemma4:cloud"}]}"#)])
+    #expect(await OllamaCheck.check(server: server, model: "gemma4:cloud", transport: transport) == .modelIsCloud)
+}
+
+@Test func remoteFieldsInTagsMeanCloud() async {
+    let tags = #"{"models":[{"name":"mi-modelo:7b","remote_host":"https://ollama.com:443","remote_model":"x"}]}"#
+    #expect(await OllamaCheck.check(server: server, model: "mi-modelo:7b",
+                                    transport: StubTransport([.http(200, tags)])) == .modelIsCloud)
+    let onlyModel = #"{"models":[{"name":"mi-modelo:7b","remote_model":"x"}]}"#
+    #expect(await OllamaCheck.check(server: server, model: "mi-modelo:7b",
+                                    transport: StubTransport([.http(200, onlyModel)])) == .modelIsCloud)
+}
+
+@Test func localModelWithEmptyRemoteFieldsIsReady() async {
+    let tags = #"{"models":[{"name":"qwen3:8b","remote_host":"","remote_model":""}]}"#
+    #expect(await OllamaCheck.check(server: server, model: "qwen3:8b",
+                                    transport: StubTransport([.http(200, tags)])) == .ready)
+}
