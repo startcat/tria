@@ -61,6 +61,7 @@ struct ConfigCommand: TriaSubcommand {
         case .ready: break
         case .serverDown: env.warn(.ollamaDown, server.display)
         case .modelMissing: env.warn(.ollamaModelMissing, config.resolvedModel)
+        case .modelIsCloud: env.warn(.ollamaModelCloud, config.resolvedModel)
         }
     }
 }

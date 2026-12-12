@@ -89,6 +89,10 @@ on the Mac. Readings made with Ollama are never reused by a cloud provider. Loca
 cloud ones: on a sample of 100 real business documents, `gemma4:12b` chose the right folder for 55% of them and Claude
 Sonnet 5.5 for 61%, and its file names were less exact. Measure yours with `tria eval`.
 
+Ollama also offers "cloud" models (tags `cloud` or ending in `-cloud`, such as `gpt-oss:120b-cloud`): they are asked
+of your local Ollama, but ollama.com runs them. Tria refuses them, since your documents would leave the Mac; choose a
+local model such as `gemma4:12b`.
+
 ## Commands
 
 | Command | What it does |

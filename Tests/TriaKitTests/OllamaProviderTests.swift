@@ -293,3 +293,44 @@ private let showWithLimit = #"{"capabilities":["completion"],"model_info":{"gene
     _ = try await ollama.complete(request(userText: String(repeating: "a", count: 100_000)))
     #expect(await chatBody(transport)?["options"]?["num_ctx"] == 40960)
 }
+
+// MARK: - Modelos cloud (los ejecuta ollama.com, no este Mac)
+
+@Test func cloudModelNamesAreDetectedByTheirTag() {
+    for name in ["gemma4:cloud", "gpt-oss:120b-cloud", "qwen3-coder:480b-cloud", "GPT-OSS:120B-Cloud"] {
+        #expect(OllamaProvider.isCloudModelName(name), "\(name)")
+    }
+    for name in ["cloudy:7b", "gemma4:12b", "gemma4", "cloud:7b", "mi-cloud:latest", "x:cloudy"] {
+        #expect(!OllamaProvider.isCloudModelName(name), "\(name)")
+    }
+}
+
+@Test func cloudErrorIsFatal() {
+    #expect(LLMError.localModelIsCloud("gemma4:cloud").isFatal)
+}
+
+@Test func cloudModelNameIsRejectedWithoutAskingOllama() async {
+    for name in ["gemma4:cloud", "gpt-oss:120b-cloud"] {
+        let transport = StubTransport([.http(200, showPlain), .http(200, okResponse)])
+        let cloud = OllamaProvider(server: OllamaServer(environment: [:]), model: name, transport: transport,
+                                   policy: .immediate)
+        await #expect(throws: LLMError.localModelIsCloud(name)) { _ = try await cloud.complete(request()) }
+        #expect(await transport.requests.isEmpty)
+    }
+}
+
+@Test func remoteShowIsRejectedWithoutCallingChat() async {
+    for field in ["remote_host", "remote_model"] {
+        let show = #"{"capabilities":["completion"],"\#(field)":"https://ollama.com:443"}"#
+        let transport = StubTransport([.http(200, show), .http(200, okResponse)])
+        await #expect(throws: LLMError.localModelIsCloud("qwen3:8b")) {
+            _ = try await provider(transport).complete(request())
+        }
+        #expect(await transport.requests.allSatisfy { $0.url?.path != "/api/chat" })
+    }
+}
+
+@Test func emptyRemoteFieldsAreLocal() async throws {
+    let show = #"{"capabilities":["completion"],"remote_host":"","remote_model":""}"#
+    _ = try await provider(StubTransport([.http(200, show), .http(200, okResponse)])).complete(request())
+}
