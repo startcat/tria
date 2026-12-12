@@ -32,7 +32,7 @@ public enum L10n {
         case learnEstimate, learnConfirmSave, learnDraftSaved
         case templateAutonomo, templateSL, templateHogar, templateLearned
         case configShow, keyNone, keyFromEnv, keyPrompt, keySaved, keyDeleted, configSaved
-        case configShowOllama, ollamaNoKey, ollamaDown, ollamaModelMissing, ollamaRemote, ollamaTooLong, costLocal
+        case configShowOllama, ollamaNoKey, ollamaDown, ollamaModelMissing, ollamaModelCloud, ollamaRemote, ollamaTooLong, costLocal
         case rulesOK, rulesWarnMissingFolder, rulesWarnProtectedUnmatched, rulesInboxProtected, rulesDuplicatesProtected
         case suggestionsEmpty, suggestionLine, suggestionApplied, suggestionDiscarded, suggestionNotFound
         case analyzing, nothingToDo, inUse, ignoredFolders, itemProposal, itemConfidence, itemDoubt
@@ -254,6 +254,9 @@ public enum L10n {
         case .ollamaModelMissing: return ("El model «{0}» no és a Ollama. Baixa'l amb `ollama pull {0}`.",
                                           "El modelo «{0}» no está en Ollama. Descárgalo con `ollama pull {0}`.",
                                           "The model “{0}” isn't in Ollama. Download it with `ollama pull {0}`.")
+        case .ollamaModelCloud: return ("El model «{0}» s'executa a ollama.com i no en aquest Mac: els documents sortirien d'aquí. Tria un model local, per exemple gemma4:12b.",
+                                        "El modelo «{0}» se ejecuta en ollama.com y no en este Mac: los documentos saldrían de aquí. Elige un modelo local, por ejemplo gemma4:12b.",
+                                        "The model “{0}” runs on ollama.com, not on this Mac: your documents would leave it. Choose a local model, for example gemma4:12b.")
         case .ollamaRemote: return ("Compte: {0} no és aquest Mac; els documents aniran a aquella màquina.",
                                     "Ojo: {0} no es este Mac; los documentos irán a esa máquina.",
                                     "Note: {0} isn't this Mac; your documents will go to that machine.")
