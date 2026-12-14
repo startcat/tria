@@ -9,7 +9,8 @@ inbox; Tria reads each one, proposes a clear name and a folder, and you decide. 
 anything, and everything can be undone.
 
 This repository holds the engine (`TriaKit`) and the `tria` command-line tool for macOS. The CLI works with your own
-Anthropic or OpenAI API key. The [Mac app](https://tria.lyn.cat) uses the same engine.
+Anthropic or OpenAI API key, or with a local model through Ollama. The [Mac app](https://tria.lyn.cat) uses the same
+engine.
 
 ## What it looks like
 
@@ -46,7 +47,7 @@ bundled made-up archive.
 3. **When in doubt, it asks.** Doubtful documents stay in the inbox, with their question.
 4. **Everything is logged and can be undone** (`tria undo`).
 5. **With your own key, your documents never go through Start.cat.** Text is extracted on your Mac and sent straight
-   to your AI provider.
+   to your AI provider. With Ollama, nothing leaves the Mac.
 
 ## Install
 
@@ -80,6 +81,8 @@ ollama pull gemma4:12b                       # once, about 8 GB; other models wi
 tria config --provider ollama                # gemma4:12b by default; or --model <name>
 tria sort
 ```
+
+The [Mac app](https://tria.lyn.cat) does the same since version 1.2: in Settings › AI Source, choose "On This Mac".
 
 Tria talks to Ollama at `http://127.0.0.1:11434`, or at `OLLAMA_HOST` if you set it. It sizes the model's context to
 what the documents need (up to 65,536 tokens, or less if the model takes less), only raising it during a run so the
