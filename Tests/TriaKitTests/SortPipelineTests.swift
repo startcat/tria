@@ -1010,6 +1010,24 @@ private func inboxScan(_ dir: TempDir) throws {
     }
 }
 
+/// Vision encarga trabajo a Swift Concurrency y lo espera sin soltar el hilo. Leer más escaneados a la vez que hilos
+/// tiene Swift no puede ocuparlos todos, o nadie hace ese trabajo y el lote se cuelga (como en GitHub, con 3 núcleos).
+@Test func readingMoreScansAtOnceThanCoresNeverHangs() async throws {
+    let dir = try TempDir()
+    let ws = try WorkspaceFixture.make(in: dir)
+    let count = ProcessInfo.processInfo.activeProcessorCount * 2
+    for index in 0..<count {
+        let url = dir.url.appendingPathComponent("99-Pendiente/foto-\(index).png")
+        try FixtureFactory.png(at: url, lines: ["Factura de prueba \(index)"])
+        try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-60)], ofItemAtPath: url.path)
+    }
+    let pipeline = SortPipeline(workspace: ws, provider: ScriptedProvider { _ in modelo },
+                                extractor: DocumentExtractor(recognizer: PoolDependentRecognizer()),
+                                concurrency: count, useCache: false)
+    let plan = try await pipeline.plan()
+    #expect(plan.sentDocuments == count)
+}
+
 @Test func localReadingsAreReusedOnlyByThemselves() async throws {
     let dir = try TempDir()
     let ws = try WorkspaceFixture.make(in: dir)

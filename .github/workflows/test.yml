@@ -13,6 +13,9 @@ permissions:
 jobs:
   test:
     runs-on: macos-15
+    # Sin límite, una prueba colgada tiene la máquina 6 horas, el máximo de GitHub (pasó el 11 y el 12 de diciembre de
+    # 2026). La tanda entera tarda unos 3 minutos.
+    timeout-minutes: 15
     steps:
       # Las acciones, fijadas por commit (la etiqueta, al lado).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -20,3 +23,9 @@ jobs:
         with:
           xcode-version: latest-stable
       - run: swift test
+      # Otra vez, con un solo hilo de Swift Concurrency: el código que lo ocupa esperando un trabajo que necesita otro
+      # hilo (como Vision al leer un escaneado) se cuelga aquí siempre, y no solo en una máquina con pocos núcleos.
+      - name: swift test, con un solo hilo
+        run: swift test --skip-build
+        env:
+          LIBDISPATCH_COOPERATIVE_POOL_STRICT: "1"

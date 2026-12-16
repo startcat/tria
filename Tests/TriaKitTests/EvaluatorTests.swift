@@ -147,6 +147,28 @@ private final class FailAfter: @unchecked Sendable {
     #expect(try !ws.archiveFiles().contains { $0.relativePath == "PERFIL.md" })
 }
 
+/// Como `readingMoreScansAtOnceThanCoresNeverHangs`, en `tria eval`: todos los documentos a la vez.
+@Test func evaluatingMoreScansAtOnceThanCoresNeverHangs() async throws {
+    let dir = try TempDir()
+    let ws = try SyntheticArchive.build(at: dir.url)
+    let count = ProcessInfo.processInfo.activeProcessorCount * 2
+    for index in 0..<count {
+        let scan = dir.url.appendingPathComponent("\(SyntheticArchive.documents[0].folder)/Foto \(index) - 2025-01-10.png")
+        try FixtureFactory.png(at: scan, lines: ["Factura de prueba \(index)"])
+    }
+    let recognized = "texto que solo sale de una foto "
+    let provider = ScriptedProvider { _ in
+        ScriptedProvider.proposalJSON(action: "pending", destination: "", filename: "", confidence: "low", doubt: "?")
+    }
+    let evaluator = Evaluator(provider: provider,
+                              extractor: DocumentExtractor(recognizer: PoolDependentRecognizer(
+                                  text: String(repeating: recognized, count: 10))))
+    let options = EvalOptions(sampleSize: 10_000, concurrency: 10_000)
+    let plan = try evaluator.plan(workspace: ws, options: options)
+    _ = try await evaluator.run(plan, workspace: ws, options: options)
+    #expect(await provider.requests.filter { $0.userText.contains(recognized) }.count == count)
+}
+
 @Test func evaluationSendsNoPageImagesToModelsThatCannotSee() async throws {
     for sees in [true, false] {
         let dir = try TempDir()

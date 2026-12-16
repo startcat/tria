@@ -40,6 +40,21 @@ public struct DocumentExtractor: Sendable {
         return try extractPlainText(url)
     }
 
+    /// La misma lectura, para código `async`: corre en una cola propia y no ocupa un hilo de Swift Concurrency mientras
+    /// tanto. Vision (el OCR) encarga trabajo a esos hilos y lo espera sin soltar el suyo; si varias lecturas los ocupan
+    /// todos, nadie hace ese trabajo y todo se cuelga: le pasaba al lote en cuanto leía a la vez tantos escaneados como
+    /// núcleos tiene el Mac (`tria sort` lee 4 a la vez; las máquinas de GitHub tienen 3). Lleva el mismo nombre a
+    /// propósito: desde código `async`, el compilador elige esta y pide el `await`.
+    public func extract(_ url: URL) async throws -> ExtractedDocument {
+        try await withCheckedThrowingContinuation { continuation in
+            Self.readingQueue.async { continuation.resume(with: Result { try self.extract(url) }) }
+        }
+    }
+
+    /// Concurrente: cuando una lectura se queda esperando a Vision, Dispatch abre otro hilo para la siguiente.
+    private static let readingQueue = DispatchQueue(label: "cat.start.tria.lectura", qos: .userInitiated,
+                                                    attributes: .concurrent)
+
     public static func usefulCharacters(_ text: String) -> Int {
         text.unicodeScalars.filter { !CharacterSet.whitespacesAndNewlines.contains($0) }.count
     }

@@ -111,7 +111,7 @@ public struct Evaluator: Sendable {
                                 filenameSimilarity: 0, detail: nil)
         let extracted: ExtractedDocument
         do {
-            extracted = try extractor.extract(copy)
+            extracted = try await extractor.extract(copy)
         } catch {
             evalCase.detail = String(describing: error)
             return (evalCase, .zero)
