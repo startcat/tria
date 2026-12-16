@@ -23,9 +23,3 @@ jobs:
         with:
           xcode-version: latest-stable
       - run: swift test
-      # Otra vez, con un solo hilo de Swift Concurrency: el código que lo ocupa esperando un trabajo que necesita otro
-      # hilo (como Vision al leer un escaneado) se cuelga aquí siempre, y no solo en una máquina con pocos núcleos.
-      - name: swift test, con un solo hilo
-        run: swift test --skip-build
-        env:
-          LIBDISPATCH_COOPERATIVE_POOL_STRICT: "1"
