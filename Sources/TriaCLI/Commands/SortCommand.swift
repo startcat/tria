@@ -156,7 +156,7 @@ struct SortCommand: TriaSubcommand {
         let store = SuggestionStore(workspace: workspace)
         for correction in corrections {
             guard let newPath = moved[correction.item.relativePath] else { continue }
-            let excerpt = (try? RulesLearner.sampleExtractor.extract(workspace.url(forRelative: newPath)).text) ?? ""
+            let excerpt = (try? await RulesLearner.sampleExtractor.extract(workspace.url(forRelative: newPath)).text) ?? ""
             let name = correction.item.file.lastPathComponent
             let rules = current.rules
             do {

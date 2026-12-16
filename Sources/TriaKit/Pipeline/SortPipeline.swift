@@ -316,7 +316,7 @@ public struct SortPipeline: Sendable {
 
         let extracted: ExtractedDocument
         do {
-            extracted = try extractor.extract(url)
+            extracted = try await extractor.extract(url)
         } catch let error as ExtractionError {
             let reason: PendingReason
             switch error {

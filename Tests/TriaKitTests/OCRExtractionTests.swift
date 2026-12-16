@@ -6,21 +6,21 @@ import TriaTestSupport
 
 private let invoiceLines = ["FACTURA NUMERO 2025-014", "CLIENTE EJEMPLO SOCIEDAD ANONIMA", "IMPORTE TOTAL 1210 EUROS"]
 
-@Test func visionReadsTextFromAnImage() throws {
+@Test func visionReadsTextFromAnImage() async throws {
     let dir = try TempDir()
     let url = dir.url.appendingPathComponent("foto.png")
     try FixtureFactory.png(at: url, lines: invoiceLines)
-    let document = try DocumentExtractor().extract(url)
+    let document = try await DocumentExtractor().extract(url)
     #expect(document.method == .ocr)
     #expect(document.text.uppercased().contains("FACTURA"))
     #expect(document.pageCount == 1)
 }
 
-@Test func visionReadsAScannedPDF() throws {
+@Test func visionReadsAScannedPDF() async throws {
     let dir = try TempDir()
     let url = dir.url.appendingPathComponent("escaneo.pdf")
     try FixtureFactory.imageOnlyPDF(at: url, lines: invoiceLines)
-    let document = try DocumentExtractor().extract(url)
+    let document = try await DocumentExtractor().extract(url)
     #expect(document.method == .ocr)
     #expect(document.text.uppercased().contains("FACTURA"))
 }
