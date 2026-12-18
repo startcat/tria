@@ -191,11 +191,13 @@ swift test
 `scripts/build-release.sh` builds the universal binary (arm64 and x86_64) in `dist/tria`.
 
 The Claude Code plugin is in `claude-plugin/`. `swift test` checks that every command, option and example in its skill
-is real. Its behavior is checked with evals, which cost money and are run by hand before changing the skill:
+is real. Its behavior is checked with evals, which cost money and are run by hand before changing the skill. The short
+`PATH` hides the `tria` you have installed, for the cases that work without it:
 
 ```bash
 swift build -c release --product tria --scratch-path .build/evals
-claude plugin eval claude-plugin --scaffold --runs 1 --ablation none --no-publish \
+PATH=/usr/bin:/bin:/usr/sbin:/sbin "$(command -v claude)" plugin eval claude-plugin \
+  --scaffold --runs 1 --ablation none --no-publish \
   --max-cost-usd 4 --allow-tools Write Edit Bash
 ```
 
