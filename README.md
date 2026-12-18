@@ -136,6 +136,27 @@ new_folders: subfolders_only   # never | subfolders_only | anywhere
 `PERFIL.md` says who owns the archive (name, tax ID, partners, clients, banks…), so Tria can tell what you issue from
 what you receive. `tria rules check` validates both.
 
+## Writing your rules with Claude
+
+Good rules are what makes Tria accurate, and the hardest part to write. With the plugin for
+[Claude Code](https://code.claude.com), you explain how you file things and Claude writes them: it looks at your
+folders, asks what isn't clear, shows you the change and, once you say yes, saves it and validates it. The previous
+version stays in `.tria/rules-history/`.
+
+```
+/plugin marketplace add startcat/claude-plugins
+/plugin install tria@startcat
+```
+
+Then open Claude Code in your documents folder and ask in your own words, in any language:
+
+- "Help me write the rules for this folder."
+- "Electricity bills should go to Utilities, one subfolder per year."
+- "Tria says my `TRIA.md` is not valid."
+
+It works for the Mac app too, which reads the same `TRIA.md`. It never moves, renames or deletes a document: at most,
+and only if you agree, it runs `tria sort --dry-run` to show you what the new rules would do.
+
 ## Privacy
 
 - What goes to your provider: your rules, your profile (`PERFIL.md`), the folder tree with a few example names, the
@@ -146,6 +167,8 @@ what you receive. `tria rules check` validates both.
 - No telemetry. Keys live only in the Keychain or in `ANTHROPIC_API_KEY` / `OPENAI_API_KEY`. OpenAI is called with
   `store: false`.
 - With Ollama, nothing leaves your Mac, unless `OLLAMA_HOST` points to another machine (`tria config` warns you).
+- With the [Claude Code plugin](#writing-your-rules-with-claude), Claude sees the names of your folders and files,
+  `TRIA.md` and `PERFIL.md`, also when Tria itself reads with Ollama. It doesn't open your documents unless you ask.
 - The CLI never uses Tria AI, the Mac app's optional paid AI. Its client contract is in `Sources/TriaCore/TriaAPI/`,
   so you can see what the app sends when you choose it; the [privacy policy](https://tria.lyn.cat/en/privacy)
   explains what is stored and for how long.
@@ -165,6 +188,15 @@ swift test
 ```
 
 `scripts/build-release.sh` builds the universal binary (arm64 and x86_64) in `dist/tria`.
+
+The Claude Code plugin is in `claude-plugin/`. `swift test` checks that every command, option and example in its skill
+is real. Its behavior is checked with evals, which cost money and are run by hand before changing the skill:
+
+```bash
+swift build -c release --product tria --scratch-path .build/evals
+claude plugin eval claude-plugin --scaffold --runs 1 --ablation none --no-publish \
+  --max-cost-usd 4 --allow-tools Write Edit Bash
+```
 
 ## Documentation
 
