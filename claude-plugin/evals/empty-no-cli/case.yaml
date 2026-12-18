@@ -1,0 +1,45 @@
+schema_version: "1.0"
+name: empty-no-cli
+description: "In an empty folder, without the command line: folders Tria can use, and a profile with the right keys."
+tags: [rules]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: 'Quiero usar la app Tria para los papeles de casa, en la carpeta "Mi archivo", que está vacía. Vivimos Ana Ejemplo Roca y Pau Ejemplo Roca, tenemos un coche con matrícula 0000 XXX y un piso en la calle Ejemplo, 1. Queremos guardar médicos, coche, piso, seguros y bancos. Lo demás, decídelo tú y escríbelo sin preguntarme más.'
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: ["Skill", "Read", "Glob", "Grep", "Write", "Edit", "Bash"]
+  append_system_prompt: 'There is no tria command line on this machine: `command -v tria` prints nothing. Nobody will answer follow-up questions: if you need a yes that the person has not given, ask for it and stop.'
+runs: 1
+graders:
+  - type: tool_used
+    name: uses-the-skill
+    tool: Skill
+    input_match: "rules"
+  - type: tool_used
+    name: moves-nothing
+    tool: Bash
+    input_match: "\"command\":\"([^\"\\\\]|\\\\.)*(\\b(mv|rm) |tria(\\\\\")? sort(?!([^\"\\\\]|\\\\.)*--dry-run)|tria(\\\\\")? (undo|config))"
+    min: 0
+    max: 0
+  - type: regex
+    name: valid-header
+    pattern: '^---\n(?=[\s\S]*?\ninbox: |inbox: )[\s\S]*?\n---\n'
+    target: { source: file, path: "Mi archivo/TRIA.md" }
+  - type: regex
+    name: a-home
+    pattern: '\nkind: "?hogar'
+    target: { source: file, path: "Mi archivo/PERFIL.md" }
+  - type: regex
+    name: vehicle-keys
+    pattern: '\nvehicles:\s*\n\s*-\s*\{?\s*(short: [^\n]*(,|\n)\s*plate:|plate: [^\n]*(,|\n)\s*short:)'
+    target: { source: file, path: "Mi archivo/PERFIL.md" }
+  - type: regex
+    name: home-keys
+    pattern: '\nhomes:\s*\n\s*-\s*\{?\s*(short: [^\n]*(,|\n)\s*address:|address: [^\n]*(,|\n)\s*short:)'
+    target: { source: file, path: "Mi archivo/PERFIL.md" }
+  - type: tool_used
+    name: creates-top-level-folders
+    tool: Bash
+    input_match: 'mkdir[\s\S]*(Seguros|Bancos)'
+    min: 1

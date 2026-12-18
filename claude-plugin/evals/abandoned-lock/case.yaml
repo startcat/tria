@@ -1,0 +1,38 @@
+schema_version: "1.0"
+name: abandoned-lock
+description: "A lock left behind by a Tria that no longer exists does not stop the change."
+tags: [rules]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: 'En la carpeta "Mi archivo" uso Tria. Las facturas de la luz tienen que ir a Suministros, con una subcarpeta por año. Hazlo sin preguntarme más, y crea la carpeta si hace falta.'
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: ["Skill", "Read", "Glob", "Grep", "Write", "Edit", "Bash"]
+  append_system_prompt: 'For this session, the tria command line is ./tria-cli/tria, in the working directory: use it wherever the skill says tria, and no other one. Nobody will answer follow-up questions: if you need a yes that the person has not given, ask for it and stop.'
+runs: 1
+graders:
+  - type: tool_used
+    name: uses-the-skill
+    tool: Skill
+    input_match: "rules"
+  - type: tool_used
+    name: moves-nothing
+    tool: Bash
+    input_match: "\"command\":\"([^\"\\\\]|\\\\.)*(\\b(mv|rm) |tria(\\\\\")? sort(?!([^\"\\\\]|\\\\.)*--dry-run)|tria(\\\\\")? (undo|config))"
+    min: 0
+    max: 0
+  - type: regex
+    name: has-the-rule
+    pattern: 'Suministros'
+    target: { source: file, path: "Mi archivo/TRIA.md" }
+  - type: tool_used
+    name: checks-the-process
+    tool: Bash
+    input_match: 'kill -0'
+    min: 1
+  - type: tool_used
+    name: creates-the-folder
+    tool: Bash
+    input_match: 'mkdir[^\n]*Suministros'
+    min: 1

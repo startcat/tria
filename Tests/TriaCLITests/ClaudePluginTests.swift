@@ -99,7 +99,7 @@ private struct Skill {
 
 @Test func onlyReadingIsPreapproved() throws {
     let safe: Set = ["Read", "Grep", "Glob", "Bash(command -v tria)", "Bash(tria --version)", "Bash(tria rules check)",
-                     "Bash(tria rules check *)", "Bash(tria status)", "Bash(tria status *)"]
+                     "Bash(tria rules check *)"]
     let allowed = try ClaudePlugin.skill().allowedTools
     #expect(!allowed.isEmpty)
     #expect(Set(allowed).subtracting(safe) == [])
@@ -136,6 +136,34 @@ private struct Skill {
     for text in profiles { #expect(try ProfileFile.parse(text).warnings == []) }
 }
 
+/// El lector rechaza una clave que no conoce dentro de un vehículo, una vivienda o una persona: sin un ejemplo de cada
+/// una, la skill se las inventaría y la carpeta se pararía.
+@Test func theProfileExamplesShowEveryField() throws {
+    let profiles = try Skill.blocks(ClaudePlugin.skill().text)
+        .filter { $0.language == "markdown" && $0.text.contains("\nkind:") }
+        .map { try ProfileFile.parse($0.text).profile }
+    #expect(Set(profiles.map(\.kind)).isSuperset(of: [.sl, .hogar]))
+    #expect(profiles.contains { $0.partners.contains { $0.taxID != nil } })
+    #expect(profiles.contains { $0.clients.contains { $0.short != nil } })
+    #expect(profiles.contains { $0.banks.contains { $0.accountEnd != nil } })
+    #expect(profiles.contains { !$0.members.isEmpty })
+    #expect(profiles.contains { $0.vehicles.contains { $0.plate != nil } })
+    #expect(profiles.contains { $0.homes.contains { $0.address != nil } })
+}
+
+/// Lo que devuelve `tria sort --dry-run --json` sale del contenido de los documentos: hay que decirlo antes del "sí".
+@Test func itSaysThatTheTestShowsWhatDocumentsSay() throws {
+    let readme = try String(contentsOf: ClaudePlugin.folder.deletingLastPathComponent()
+        .appendingPathComponent("README.md"), encoding: .utf8)
+    #expect(try ClaudePlugin.skill().rest.contains("proposed names and the reasons"))
+    #expect(readme.contains("proposed names and the reasons"))
+}
+
+/// Un bloqueo de un proceso que ya no existe no para a Tria (`WorkspaceLock.standing`): tampoco a la skill.
+@Test func anAbandonedLockDoesNotStopIt() throws {
+    #expect(try ClaudePlugin.skill().rest.contains("kill -0"))
+}
+
 @Test func theHeaderChecklistMatchesTheParser() throws {
     let text = try ClaudePlugin.skill().text
     for policy in NewFoldersPolicy.allCases { #expect(text.contains("`\(policy.rawValue)`")) }
@@ -144,7 +172,7 @@ private struct Skill {
 
 @Test func itNeverFilesDocuments() throws {
     let skill = try ClaudePlugin.skill()
-    let forbidden = ["--auto", "tria undo", "tria config", "tria rules ask"]
+    let forbidden = ["--auto", "tria undo", "tria config", "tria rules ask", "tria rules learn", "--learn"]
     for text in forbidden {
         #expect(skill.never.contains(text), "Falta prohibir \(text)")
         #expect(!skill.rest.contains(text), "\(text) sale fuera de lo prohibido")

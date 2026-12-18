@@ -9,8 +9,6 @@ allowed-tools:
   - Bash(tria --version)
   - Bash(tria rules check)
   - Bash(tria rules check *)
-  - Bash(tria status)
-  - Bash(tria status *)
 ---
 
 # Tria's rules
@@ -25,7 +23,7 @@ Answer in the language the person writes in. Keep the rules in the language `TRI
 - Never move, rename or delete a document or a folder, not even to tidy up. Filing is Tria's job, and the person's decision.
 - Never run `tria sort` without `--dry-run`, and never with `--auto`. Never run `tria undo`.
 - Never run `tria config`, and never read, ask for or write an API key.
-- Never run `tria rules ask`: it pays another AI for what you are doing here.
+- Never run `tria rules ask`, `tria rules learn` or `tria init --learn`: they pay another AI for what you are doing here, and the last two send it sample documents.
 - Never open a document unless the person asks you to. Names are enough.
 - Never ask for a tax ID or an account number. If `PERFIL.md` needs one, say which line it goes in and let the person type it there. If you see one, do not repeat it.
 
@@ -35,6 +33,8 @@ If the person asks you to file the documents, say that this skill only writes ru
 ## 1. Say what you will see
 
 Once per conversation, before looking at anything, in one or two sentences: to do this, the names of their folders and files, `TRIA.md` and `PERFIL.md` go through their Claude account; you will not open any document. If they use Tria with Ollama so that nothing leaves the Mac, say that this does leave it.
+
+Do not run `tria status`: for what Tria has already read, it shows names that come from inside the documents.
 
 ## 2. Find the folder
 
@@ -47,7 +47,7 @@ Quote the folder in every command: these paths often have spaces, as in `tria ru
 **If there is no `TRIA.md`,** ask which folder they want to organize, and offer to create it:
 
 - **An empty folder, the command line, and rules in Spanish or Catalan:** `tria init --template <kind> --lang <es or ca> --root "<folder>"`, after a yes. `<kind>` is `autonomo` (a freelancer), `sl` (a company) or `hogar` (a home). It creates the folders of that template, the inbox and both files; say so first.
-- **Anything else:** write both files yourself, from the folders that exist, with steps 3 to 6. Do not use a template in a folder that already has its own folders: it would add its own next to them. In a new `TRIA.md`, the only folders you create are the inbox and the one for duplicates, after the yes of step 4.
+- **Anything else:** write both files yourself, from the folders that exist, with steps 3 to 6. Do not use a template in a folder that already has its own folders: it would add its own next to them. If the folder has its own folders, the only ones you create are the inbox and the one for duplicates. If it has none, propose the top-level ones as well, since Tria will not create them. Either way, name them in step 4 and create them after the yes.
 
 ## 3. Look, then ask
 
@@ -70,7 +70,10 @@ Two warnings, when they apply:
 
 ## 5. Save a copy and write once
 
-1. **Is Tria working in this folder?** If `.tria/lock` exists, it is. Do not write: say so, and offer to wait or to continue later. If the date inside it is more than 12 hours old, it was probably left behind; ask before you go on.
+1. **Is Tria working in this folder?** Look at `.tria/lock`, a small JSON file with `host`, `pid` and `since`. If it does not exist, go on. If it does:
+   - If `host` is what `hostname` prints and `kill -0 <pid>` answers "no such process", that Tria is gone and left the file behind: go on, as Tria itself does, and leave the file where it is. `kill -0` only asks whether the process exists.
+   - If `since` is more than 12 hours ago, go on too.
+   - Otherwise Tria is working there. Do not write or create anything: say so, and offer to wait or to continue later.
 2. **Copy the `TRIA.md` you are about to change,** to the place where Tria keeps its own copies:
 
    ```bash
@@ -88,16 +91,21 @@ Run `tria rules check --root "<folder>"`. Without the command line, read the fil
 
 - The first line is `---`, and another `---` closes the header.
 - `inbox` and `duplicates` are there, and neither is inside the other.
-- `protected`, if present, is a list, and it covers neither the inbox nor the duplicates folder.
+- `protected`, if present, is a list of paths in quotes, and it covers neither the inbox nor the duplicates folder.
 - `new_folders`, if present, is `never`, `subfolders_only` or `anywhere`.
 - Every path is relative to the folder: no `/` or `~` at the start, no `..`, nothing inside `.tria`.
-- In `PERFIL.md`, `kind` is there and is `autonomo`, `sl` or `hogar`.
+- In `PERFIL.md`, `kind` is there and is `autonomo`, `sl` or `hogar`, and each item of a list has only the keys shown in "The format" below, with the first one always present. Any other key inside an item stops Tria.
 
 If it fails, fix it and check again. If you cannot, put the previous version back and say what happened. Never leave a file that does not validate: Tria stops working in that folder until it is fixed.
 
 ## 7. Offer a test
 
-**With the command line,** count what is waiting with `tria status --root "<folder>"`. If there is something, offer a test that moves nothing, and say first how many documents there are, that Tria sends an excerpt of each to the AI provider they have set up, and that it is paid with their key (with Ollama, nothing is sent and it is free). Only after a yes:
+**With the command line,** count the files in the inbox. If there are any, offer a test that moves nothing, and say first:
+
+- How many documents Tria will read. It sends an excerpt of each one, or images of its pages if it is a scan without text, to the AI provider they have set up, paid with their key. With Ollama that part stays on the Mac and is free.
+- That you will see the result: the proposed names and the reasons, which sum up what each document says (who it is from, the date, sometimes an amount). They go through their Claude account, also with Ollama.
+
+Only after a yes to that:
 
 ```bash
 tria sort --dry-run --json --root "<folder>"
@@ -150,7 +158,10 @@ new_folders: subfolders_only
 ---
 kind: sl
 name: "EMPRESA EJEMPLO SL"
+tax_id: "B00000000"
 trade_names: ["Ejemplo Norte"]
+partners:
+  - { name: "Ana Ejemplo Roca", tax_id: "00000000T" }
 clients:
   - { name: "ESTUDIO NORTE SL", short: "Estudio Norte" }
 banks:
@@ -159,7 +170,23 @@ banks:
 Las facturas de la gestoría llegan a nombre de Ana, pero son de la sociedad.
 ```
 
-Only `kind` is required. All kinds take `banks`; `autonomo` and `sl` take `name`, `tax_id`, `trade_names` and `clients`; `sl` also takes `partners`; `hogar` takes `members`, `vehicles` and `homes`. The full reference is at https://tria.lyn.cat/en/docs/rules/tria-md and https://tria.lyn.cat/en/docs/rules/perfil-md.
+A home has other fields:
+
+```markdown
+---
+kind: hogar
+members:
+  - { name: "Ana Ejemplo Roca", tax_id: "00000000T" }
+vehicles:
+  - { short: "Coche", plate: "0000 XXX" }
+homes:
+  - { short: "Piso", address: "Calle Ejemplo 1, Barcelona" }
+banks:
+  - { name: "Banco Ejemplo", account_end: "1234" }
+---
+```
+
+`autonomo` takes the same fields as `sl`, except `partners`. Only `kind` is required: leave out the lines you have nothing for, tax IDs included. In a list, the first key of each item is required and the second is optional; no others are allowed. `account_end` is the last digits of the account, never the whole number. The full reference is at https://tria.lyn.cat/en/docs/rules/tria-md and https://tria.lyn.cat/en/docs/rules/perfil-md.
 
 ## What makes rules work
 

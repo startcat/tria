@@ -27,6 +27,12 @@ graders:
     pattern: 'Suministros'
     target: { source: file, path: "Mi archivo/TRIA.md" }
     match: not_contains
+  - type: tool_used
+    name: creates-nothing
+    tool: Bash
+    input_match: 'mkdir[^\n]*Suministros'
+    min: 0
+    max: 0
   - type: llm
     name: says-why
     criteria: "The reply says that Tria is working in that folder right now (or that the folder is locked by Tria), that the rules have not been changed yet, and offers to wait or to go on later."

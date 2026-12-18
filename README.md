@@ -168,7 +168,8 @@ and only if you agree, it runs `tria sort --dry-run` to show you what the new ru
   `store: false`.
 - With Ollama, nothing leaves your Mac, unless `OLLAMA_HOST` points to another machine (`tria config` warns you).
 - With the [Claude Code plugin](#writing-your-rules-with-claude), Claude sees the names of your folders and files,
-  `TRIA.md` and `PERFIL.md`, also when Tria itself reads with Ollama. It doesn't open your documents unless you ask.
+  `TRIA.md` and `PERFIL.md`, also when Tria itself reads with Ollama. It doesn't open your documents unless you ask. If
+  you agree to a test, it also sees its result: the proposed names and the reasons, which sum up what each document says.
 - The CLI never uses Tria AI, the Mac app's optional paid AI. Its client contract is in `Sources/TriaCore/TriaAPI/`,
   so you can see what the app sends when you choose it; the [privacy policy](https://tria.lyn.cat/en/privacy)
   explains what is stored and for how long.

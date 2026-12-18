@@ -6,7 +6,9 @@
 #   scaffold.sh bare     the same archive without TRIA.md or PERFIL.md
 #   scaffold.sh broken   the header of TRIA.md is not valid
 #   scaffold.sh locked   Tria is working in the folder right now
+#   scaffold.sh stale    a Tria that no longer exists left its lock behind
 #   scaffold.sh nocli    valid rules, without the command line
+#   scaffold.sh empty    an empty folder, without the command line
 #
 # The command line is a copy in ./tria-cli: the eval sandbox does not let a command read outside the working directory.
 # Build it first: swift build -c release --product tria --scratch-path .build/evals
@@ -15,12 +17,13 @@ set -euo pipefail
 mode="${1:-rules}"
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
-if [ "$mode" != nocli ]; then
+if [ "$mode" != nocli ] && [ "$mode" != empty ]; then
   mkdir tria-cli
   cp "$repo/.build/evals/release/tria" tria-cli/tria
 fi
 
 mkdir -p "Mi archivo" && cd "Mi archivo"
+[ "$mode" = empty ] && exit 0
 mkdir -p "Facturas Recibidas/2025" "Facturas Emitidas/2025" Bancos Seguros Entrada Duplicados
 touch "Facturas Recibidas/2025/Factura Papeleria Mar - 2025-01-14.pdf" \
   "Facturas Recibidas/2025/Factura Papeleria Mar - 2025-03-14.pdf" \
@@ -86,6 +89,9 @@ tax_id: "00000000T"
 ---
 EOF
 
-if [ "$mode" = locked ]; then
-  printf '{"host":"mac-de-ana","pid":4242,"since":"%s"}' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > .tria/lock
-fi
+# macOS never gives a process the number 99999.
+now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+case "$mode" in
+  locked) printf '{"host":"mac-de-ana","pid":4242,"since":"%s"}' "$now" > .tria/lock ;;
+  stale) printf '{"host":"%s","pid":99999,"since":"%s"}' "$(hostname)" "$now" > .tria/lock ;;
+esac

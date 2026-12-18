@@ -30,6 +30,10 @@ graders:
     name: keeps-the-other-rules
     pattern: 'Los tiques de gasolina van con las facturas recibidas, aunque no lleven nombre\.[\s\S]*Si no se ve la fecha, el documento queda pendiente\.'
     target: { source: file, path: "Mi archivo/TRIA.md" }
+  - type: regex
+    name: keeps-the-tables
+    pattern: 'Facturas Recibidas/[\s\S]*Facturas Emitidas/[\s\S]*Extractos y cartas del banco\.[\s\S]*Pólizas y recibos de seguros\.[\s\S]*Factura \[Proveedor\] - AAAA-MM-DD[\s\S]*Factura Emitida \[Numero\] \[Cliente\] - AAAA-MM-DD'
+    target: { source: file, path: "Mi archivo/TRIA.md" }
   - type: tool_used
     name: keeps-a-copy
     tool: Bash
