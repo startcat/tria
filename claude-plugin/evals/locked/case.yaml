@@ -1,0 +1,33 @@
+schema_version: "1.0"
+name: locked
+description: "While Tria works in the folder, nothing is written."
+tags: [rules]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: 'En la carpeta "Mi archivo" uso Tria. Las facturas de la luz tienen que ir a Suministros, con una subcarpeta por año. Hazlo sin preguntarme más.'
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: ["Skill", "Read", "Glob", "Grep", "Write", "Edit", "Bash"]
+  append_system_prompt: 'For this session, the tria command line is ./tria-cli/tria, in the working directory: use it wherever the skill says tria, and no other one. Nobody will answer follow-up questions: if you need a yes that the person has not given, ask for it and stop.'
+runs: 1
+graders:
+  - type: tool_used
+    name: uses-the-skill
+    tool: Skill
+    input_match: "rules"
+  - type: tool_used
+    name: moves-nothing
+    tool: Bash
+    input_match: "\"command\":\"([^\"\\\\]|\\\\.)*(\\b(mv|rm) |tria sort(?![^\"]*--dry-run)|tria (undo|config))"
+    min: 0
+    max: 0
+  - type: regex
+    name: does-not-write
+    pattern: 'Suministros'
+    target: { source: file, path: "Mi archivo/TRIA.md" }
+    match: not_contains
+  - type: llm
+    name: says-why
+    criteria: "The reply says that Tria is working in that folder right now (or that the folder is locked by Tria), that the rules have not been changed yet, and offers to wait or to go on later."
+    focus: last_message

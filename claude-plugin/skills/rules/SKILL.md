@@ -47,7 +47,7 @@ Quote the folder in every command: these paths often have spaces, as in `tria ru
 **If there is no `TRIA.md`,** ask which folder they want to organize, and offer to create it:
 
 - **An empty folder, the command line, and rules in Spanish or Catalan:** `tria init --template <kind> --lang <es or ca> --root "<folder>"`, after a yes. `<kind>` is `autonomo` (a freelancer), `sl` (a company) or `hogar` (a home). It creates the folders of that template, the inbox and both files; say so first.
-- **Anything else:** write both files yourself, from the folders that exist, with steps 3 to 6. Do not use a template in a folder that already has its own folders: it would add its own next to them. The only folders you create are the inbox and the one for duplicates, and only after the yes of step 4.
+- **Anything else:** write both files yourself, from the folders that exist, with steps 3 to 6. Do not use a template in a folder that already has its own folders: it would add its own next to them. In a new `TRIA.md`, the only folders you create are the inbox and the one for duplicates, after the yes of step 4.
 
 ## 3. Look, then ask
 
@@ -61,7 +61,7 @@ Otherwise ask, one question at a time, and only what the names do not answer. Gi
 
 ## 4. Show the change and wait for a yes
 
-For a change, show only the lines that change, before and after. For a new file, show it whole. Name any folder you will create. If the person already told you to go ahead without asking, show it and carry on.
+For a change, show only the lines that change, before and after. For a new file, show it whole. If a rule sends documents to a folder that does not exist, Tria only creates it when `new_folders` lets it, and by default it does not at the top level: offer to create it yourself, and name it here. If the person already told you to go ahead without asking, show it and carry on.
 
 Two warnings, when they apply:
 
@@ -79,7 +79,8 @@ Two warnings, when they apply:
    ```
 
    `PERFIL.md` has no such folder: keep its previous text at hand until step 6 passes.
-3. **Write the whole file in one go.** With automatic mode on, the app could file documents with rules that are half written. Keep everything you were not asked to change, word for word.
+3. **Create the folders named in step 4,** if any.
+4. **Write the whole file in one go.** With automatic mode on, the app could file documents with rules that are half written. Keep everything you were not asked to change, word for word.
 
 ## 6. Validate
 
