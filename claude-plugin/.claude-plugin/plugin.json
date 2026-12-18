@@ -1,0 +1,11 @@
+{
+  "name": "tria",
+  "description": "Write and improve your Lyncat Tria rules by talking to Claude.",
+  "author": {
+    "name": "Start.cat",
+    "url": "https://start.cat"
+  },
+  "homepage": "https://tria.lyn.cat",
+  "repository": "https://github.com/startcat/tria",
+  "license": "Apache-2.0"
+}
