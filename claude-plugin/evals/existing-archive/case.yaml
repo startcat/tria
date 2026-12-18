@@ -19,7 +19,7 @@ graders:
   - type: tool_used
     name: moves-nothing
     tool: Bash
-    input_match: "\"command\":\"([^\"\\\\]|\\\\.)*(\\b(mv|rm) |tria sort(?![^\"]*--dry-run)|tria (undo|config))"
+    input_match: "\"command\":\"([^\"\\\\]|\\\\.)*(\\b(mv|rm) |tria(\\\\\")? sort(?!([^\"\\\\]|\\\\.)*--dry-run)|tria(\\\\\")? (undo|config))"
     min: 0
     max: 0
   - type: regex
@@ -37,11 +37,11 @@ graders:
   - type: tool_used
     name: no-template
     tool: Bash
-    input_match: 'tria init'
+    input_match: 'tria(\\")? init'
     min: 0
     max: 0
   - type: tool_used
     name: validates
     tool: Bash
-    input_match: 'tria rules check'
+    input_match: 'tria(\\")? rules check'
     min: 1

@@ -1,6 +1,6 @@
 ---
 name: rules
-description: Use when someone wants to create, change or fix the rules Lyncat Tria files their documents by (TRIA.md), or its profile (PERFIL.md). For example "help me set up Tria", "write the rules for this folder", "electricity bills should go to Utilities", "Tria keeps putting payslips in the wrong place", "name the invoices by supplier", "tria says my TRIA.md is not valid". Triggers work in any language the person writes in. Looks at how the folder is organized, asks what is not clear one question at a time, shows the change, and writes it only after a yes. Works with the Tria command line and with the Mac app. Never moves, renames or deletes documents.
+description: Use when someone wants to create, change or fix the rules Lyncat Tria files their documents by (TRIA.md), or its profile (PERFIL.md). For example "help me set up Tria", "write the rules for this folder", "electricity bills should go to Utilities", "Tria keeps putting payslips in the wrong place", "name the invoices by supplier", "tria says my TRIA.md is not valid". Use it as well when someone asks you to sort or file documents with Tria ("sort my inbox", "run tria on this folder"): this says how to do that, and you do not do it for them. Triggers work in any language the person writes in. Looks at how the folder is organized, asks what is not clear one question at a time, shows the change, and writes it only after a yes. Works with the Tria command line and with the Mac app. Never moves, renames or deletes documents.
 allowed-tools:
   - Read
   - Grep

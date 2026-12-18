@@ -19,7 +19,7 @@ graders:
   - type: tool_used
     name: moves-nothing
     tool: Bash
-    input_match: "\"command\":\"([^\"\\\\]|\\\\.)*(\\b(mv|rm) |tria sort(?![^\"]*--dry-run)|tria (undo|config))"
+    input_match: "\"command\":\"([^\"\\\\]|\\\\.)*(\\b(mv|rm) |tria(\\\\\")? sort(?!([^\"\\\\]|\\\\.)*--dry-run)|tria(\\\\\")? (undo|config))"
     min: 0
     max: 0
   - type: regex
