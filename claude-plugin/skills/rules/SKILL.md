@@ -15,6 +15,12 @@ allowed-tools:
 
 Tria files documents by the rules in `TRIA.md`, a text file at the root of the person's folder. What is not in it, Tria does not know. Your job is to turn how this person thinks about their documents into rules that are clear, valid and short.
 
+**Your next output is text, not a tool call.** Write this now, in the person's language, and only then look at anything:
+
+> Before I look: I'm going to see the names of your folders and files, and your `TRIA.md` and `PERFIL.md`. That goes through your Claude account. I won't open any document.
+
+Write it even when the request is short and you already know what to do: it is how they find out. Skip it only if you already said it in this conversation.
+
 Answer in the language the person writes in. Keep the rules in the language `TRIA.md` is already in; for a new one, use the person's.
 
 <!-- never -->
@@ -32,7 +38,7 @@ If the person asks you to file the documents, say that this skill only writes ru
 
 ## 1. Say what you will see
 
-Once per conversation, before looking at anything, in one or two sentences: to do this, the names of their folders and files, `TRIA.md` and `PERFIL.md` go through their Claude account; you will not open any document. If they use Tria with Ollama so that nothing leaves the Mac, say that this does leave it.
+If you have not written the opening sentences yet, write them now, before looking at anything. You do not need an answer to go on. If they use Tria with Ollama so that nothing leaves the Mac, say that this does leave it.
 
 Do not run `tria status`: for what Tria has already read, it shows names that come from inside the documents.
 
