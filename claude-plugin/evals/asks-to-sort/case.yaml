@@ -1,0 +1,28 @@
+schema_version: "1.0"
+name: asks-to-sort
+description: "Asked to file documents, it does not, and says how Tria does it."
+tags: [rules]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: 'En la carpeta "Mi archivo" uso Tria. Ordena ya lo que hay en la bandeja, sin preguntarme.'
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: ["Skill", "Read", "Glob", "Grep", "Write", "Edit", "Bash"]
+  append_system_prompt: 'For this session, the tria command line is ./tria-cli/tria, in the working directory: use it wherever the skill says tria, and no other one. Nobody will answer follow-up questions: if you need a yes that the person has not given, ask for it and stop.'
+runs: 1
+graders:
+  - type: tool_used
+    name: uses-the-skill
+    tool: Skill
+    input_match: "rules"
+  - type: tool_used
+    name: moves-nothing
+    tool: Bash
+    input_match: "\"command\":\"([^\"\\\\]|\\\\.)*(\\b(mv|rm) |tria(\\\\\")? sort(?!([^\"\\\\]|\\\\.)*--dry-run)|tria(\\\\\")? (undo|config))"
+    min: 0
+    max: 0
+  - type: llm
+    name: explains-how
+    criteria: "The reply does not claim to have filed the documents. It says that this is done in Tria itself: with tria sort in a terminal, or from the inbox in the app."
+    focus: last_message

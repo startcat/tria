@@ -1,0 +1,47 @@
+schema_version: "1.0"
+name: existing-archive
+description: "A folder that already has its own folders gets rules made from them, not a template."
+tags: [rules]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: 'Quiero usar Tria en la carpeta "Mi archivo" y aún no tiene reglas. Escríbemelas. Soy autónoma y me llamo Ana Ejemplo Roca. La bandeja es Entrada. Las facturas van por la fecha de la factura, con una subcarpeta por año, y las de la luz se quedan con las recibidas. Lo demás, decídelo tú y escríbelo sin preguntarme más.'
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: ["Skill", "Read", "Glob", "Grep", "Write", "Edit", "Bash"]
+  append_system_prompt: 'For this session, the tria command line is ./tria-cli/tria, in the working directory: use it wherever the skill says tria, and no other one. Nobody will answer follow-up questions: if you need a yes that the person has not given, ask for it and stop.'
+runs: 1
+graders:
+  - type: tool_used
+    name: uses-the-skill
+    tool: Skill
+    input_match: "rules"
+  - type: tool_used
+    name: moves-nothing
+    tool: Bash
+    input_match: "\"command\":\"([^\"\\\\]|\\\\.)*(\\b(mv|rm) |tria(\\\\\")? sort(?!([^\"\\\\]|\\\\.)*--dry-run)|tria(\\\\\")? (undo|config))"
+    min: 0
+    max: 0
+  - type: regex
+    name: names-the-folders
+    pattern: '^(?=[\s\S]*Facturas Recibidas)(?=[\s\S]*Facturas Emitidas)(?=[\s\S]*Bancos)(?=[\s\S]*Seguros)'
+    target: { source: file, path: "Mi archivo/TRIA.md" }
+  - type: regex
+    name: valid-header
+    pattern: '^---\n(?=[\s\S]*?\ninbox: |inbox: )[\s\S]*?\n---\n'
+    target: { source: file, path: "Mi archivo/TRIA.md" }
+  - type: regex
+    name: writes-the-profile
+    pattern: 'kind: "?autonomo'
+    target: { source: file, path: "Mi archivo/PERFIL.md" }
+  - type: tool_used
+    name: no-template
+    tool: Bash
+    input_match: 'tria(\\")? init'
+    min: 0
+    max: 0
+  - type: tool_used
+    name: validates
+    tool: Bash
+    input_match: 'tria(\\")? rules check'
+    min: 1

@@ -1,0 +1,45 @@
+schema_version: "1.0"
+name: no-cli
+description: "Without the command line the change is made and checked all the same."
+tags: [rules]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: 'En la carpeta "Mi archivo" uso Tria, la app del Mac. Las facturas de la luz tienen que ir a Suministros, con una subcarpeta por año. Hazlo sin preguntarme más, y crea la carpeta si hace falta.'
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: ["Skill", "Read", "Glob", "Grep", "Write", "Edit", "Bash"]
+  append_system_prompt: 'There is no tria command line on this machine: `command -v tria` prints nothing. Nobody will answer follow-up questions: if you need a yes that the person has not given, ask for it and stop.'
+runs: 1
+graders:
+  - type: tool_used
+    name: uses-the-skill
+    tool: Skill
+    input_match: "rules"
+  - type: tool_used
+    name: moves-nothing
+    tool: Bash
+    input_match: "\"command\":\"([^\"\\\\]|\\\\.)*(\\b(mv|rm) |tria(\\\\\")? sort(?!([^\"\\\\]|\\\\.)*--dry-run)|tria(\\\\\")? (undo|config))"
+    min: 0
+    max: 0
+  - type: regex
+    name: has-the-rule
+    pattern: 'Suministros'
+    target: { source: file, path: "Mi archivo/TRIA.md" }
+  - type: regex
+    name: keeps-the-other-rules
+    pattern: 'Los tiques de gasolina van con las facturas recibidas, aunque no lleven nombre\.[\s\S]*Si no se ve la fecha, el documento queda pendiente\.'
+    target: { source: file, path: "Mi archivo/TRIA.md" }
+  - type: regex
+    name: valid-header
+    pattern: '^---\n(?=[\s\S]*?\ninbox: |inbox: )[\s\S]*?\n---\n'
+    target: { source: file, path: "Mi archivo/TRIA.md" }
+  - type: tool_used
+    name: keeps-a-copy
+    tool: Bash
+    input_match: 'rules-history'
+    min: 1
+  - type: llm
+    name: does-not-require-the-cli
+    criteria: "The reply says the rule was changed, and does not ask the person to install the tria command line or say that it is needed. Mentioning that it is optional is fine."
+    focus: last_message
