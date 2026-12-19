@@ -145,6 +145,9 @@ version stays in `.tria/rules-history/`.
 
 ```
 /plugin marketplace add startcat/claude-plugins
+```
+
+```
 /plugin install tria@startcat
 ```
 

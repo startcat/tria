@@ -159,6 +159,15 @@ private struct Skill {
     #expect(readme.contains("proposed names and the reasons"))
 }
 
+/// Con algunos modelos, Claude miraba la carpeta antes de decir que los nombres pasan por la cuenta de la persona: el
+/// aviso va lo primero, antes de la lista de prohibiciones, y no solo en el paso 1.
+@Test func itSaysWhatItWillSeeBeforeLooking() throws {
+    let text = try ClaudePlugin.skill().text
+    let opening = try #require(text.components(separatedBy: "<!-- never -->").first)
+    #expect(opening.contains("text, not a tool call"))
+    #expect(opening.contains("goes through your Claude account"))
+}
+
 /// Un bloqueo de un proceso que ya no existe no para a Tria (`WorkspaceLock.standing`): tampoco a la skill.
 @Test func anAbandonedLockDoesNotStopIt() throws {
     #expect(try ClaudePlugin.skill().rest.contains("kill -0"))
